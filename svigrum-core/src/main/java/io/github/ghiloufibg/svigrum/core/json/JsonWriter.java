@@ -1,6 +1,7 @@
 package io.github.ghiloufibg.svigrum.core.json;
 
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -36,6 +37,41 @@ public enum JsonWriter {
 
   public byte[] writeBytes(final Json value) {
     return write(value).getBytes(StandardCharsets.UTF_8);
+  }
+
+  /** Writes a value for people to read, indented by two spaces. */
+  public static String pretty(final Json value) {
+    final StringBuilder out = new StringBuilder();
+    appendPretty(out, value, "\n");
+    return out.toString();
+  }
+
+  private static void appendPretty(
+      final StringBuilder out, final Json value, final String lineStart) {
+    final String inner = lineStart + "  ";
+    switch (value) {
+      case Json.Obj(final Map<String, Json> members) when !members.isEmpty() -> {
+        String separator = "{";
+        for (final Map.Entry<String, Json> member : members.entrySet()) {
+          out.append(separator).append(inner);
+          COMPACT.appendString(out, member.getKey());
+          out.append(": ");
+          appendPretty(out, member.getValue(), inner);
+          separator = ",";
+        }
+        out.append(lineStart).append('}');
+      }
+      case Json.Arr(final List<Json> items) when !items.isEmpty() -> {
+        String separator = "[";
+        for (final Json item : items) {
+          out.append(separator).append(inner);
+          appendPretty(out, item, inner);
+          separator = ",";
+        }
+        out.append(lineStart).append(']');
+      }
+      default -> COMPACT.append(out, value);
+    }
   }
 
   private void append(final StringBuilder out, final Json value) {

@@ -17,6 +17,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.junit.jupiter.api.io.TempDir;
@@ -62,6 +64,59 @@ class RealCliSmokeTest {
     final Json.Obj arguments =
         Json.object("command", Json.of(COMMAND), "description", Json.of("Create a file"));
     return Reply.call("call_1", "bash", JsonWriter.COMPACT.write(arguments));
+  }
+
+  @Test
+  void the_real_cli_calls_the_mcp_tools() throws Exception {
+    final Path agentHome = folder.resolve(".copilot");
+    final ProcessBuilder install = new ProcessBuilder(RunningProxy.command("mcp", "install"));
+    install.environment().put("COPILOT_HOME", agentHome.toString());
+    assertThat(install.inheritIO().start().waitFor()).isZero();
+
+    try (FakeProvider upstream = FakeProvider.start()) {
+      upstream.rule(RealCliSmokeTest::compressWithMcp);
+      final Process process =
+          run(
+              List.of(
+                  "wrap",
+                  "copilot",
+                  "--port",
+                  "0",
+                  "--provider-type",
+                  "openai",
+                  "--openai-api-url",
+                  upstream.url()),
+              "gpt-4o",
+              Map.of(
+                  "COPILOT_HOME",
+                  agentHome.toString(),
+                  "COPILOT_PROVIDER_API_KEY",
+                  "sk-smoke-test"));
+      final String output = new String(process.getInputStream().readAllBytes());
+      assertThat(process.waitFor(2, TimeUnit.MINUTES)).isTrue();
+      capture(upstream.requests(), "mcp");
+      assertThat(upstream.requests()).as(output).isNotEmpty();
+      assertThat(new String(upstream.requests().getFirst().body()))
+          .contains("svigrum-compress", "svigrum-retrieve", "svigrum-stats");
+      assertThat(output).contains("All done");
+    }
+  }
+
+  /** Says "All done" only after a tool result that came from our server. */
+  private static Reply compressWithMcp(final RecordedRequest request) {
+    if (new String(request.body()).contains("The retrieve tool gives the original back")) {
+      return Reply.text("All done");
+    }
+    final String log =
+        IntStream.range(0, 300)
+            .mapToObj(i -> i == 150 ? "ERROR: broken" : "INFO compiling file" + i + ".c")
+            .collect(Collectors.joining("\n"));
+    return request.json().list("messages").size() > 4
+        ? Reply.text("The tool did not answer")
+        : Reply.call(
+            "call_1",
+            "svigrum-compress",
+            JsonWriter.COMPACT.write(Json.object("content", Json.of(log))));
   }
 
   @Test

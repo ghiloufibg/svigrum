@@ -2,7 +2,7 @@
 
 A local proxy that compresses what GitHub Copilot CLI sends to its model provider. It is a Java port of [Headroom](https://github.com/headroomlabs-ai/headroom), built as a single native executable, with no telemetry.
 
-**Status: in development.** It compresses tool outputs such as logs, search results, diffs, JSON, tables and config files. Compression of prose with a model, the MCP server and the savings reports are still missing: see `MILESTONES.md`.
+**Status: in development.** It compresses tool outputs such as logs, search results, diffs, JSON, tables and config files. Compression of prose with a model is still missing: see `MILESTONES.md`.
 
 Where Svigrúm leaves something out, it keeps the original for 30 minutes and gives the model a tool to get it back. The proxy answers that tool itself, so the agent never sees it. Files that the agent reads and your own messages stay as they are.
 
@@ -21,6 +21,13 @@ svigrum wrap copilot --subscription -- --model gpt-5.4      # GitHub's hosted mo
 svigrum doctor --network   # checks the installation, keys, certificates and connections
 ```
 
+```bash
+svigrum savings          # input tokens that were not sent
+svigrum perf             # how long compression took
+svigrum output-savings   # whether steering made answers shorter
+svigrum mcp install      # lets the agent call compress, retrieve and stats itself; undo with mcp uninstall
+```
+
 `svigrum proxy` runs the proxy on its own. It listens on `127.0.0.1:8787`; `svigrum unwrap copilot` stops it.
 
 **Subscription mode is untested against the real GitHub.** It passes with the real CLI against a fake GitHub. `wrap copilot --native`, which keeps the agent's own login and `/model` switching, has not run with the real CLI: it only starts after contacting GitHub.
@@ -33,6 +40,10 @@ svigrum doctor --network   # checks the installation, keys, certificates and con
 | `SVIGRUM_NO_CCR=1` | No retrieval tool, and so only compression that leaves nothing out |
 | `SVIGRUM_CCR_TTL_SECONDS` | How long originals are kept |
 | `SVIGRUM_CCR_FILE` | Keeps originals in this file as well, for a proxy that is restarted. They are stored in plain text, readable only by you |
+| `SVIGRUM_OUTPUT_SHAPER=1` | Asks the model for shorter answers. Off by default |
+| `SVIGRUM_VERBOSITY_LEVEL` | How short, from 1 to 4 (default 3) |
+| `SVIGRUM_OUTPUT_HOLDOUT` | Share of conversations that are left alone, such as `0.1`. `output-savings` needs it to compare |
+| `SVIGRUM_STATELESS=1` | Records no figures |
 | `OPENAI_TARGET_API_URL`, `ANTHROPIC_TARGET_API_URL` | Upstreams |
 | `GITHUB_COPILOT_API_URL`, `GITHUB_COPILOT_ENTERPRISE_URL` | Model host for subscriptions, when GitHub's own answer is not the right one |
 | `HTTPS_PROXY`, `HTTP_PROXY`, `NO_PROXY` | Corporate proxy (`http://` proxies only) |
@@ -41,6 +52,10 @@ svigrum doctor --network   # checks the installation, keys, certificates and con
 | `SVIGRUM_DEBUG=1` | Logs request sizes and routing, never contents |
 
 Each `SVIGRUM_` variable also works with Headroom's `HEADROOM_` prefix, and can be set without a prefix in `~/.svigrum/config.properties`.
+
+The proxy records figures about each request in `~/.svigrum/requests`, for a year: time, model, token counts, compression time, the compressors used, and a hash that identifies the conversation. It never records what was asked or answered, and sends nothing anywhere. `svigrum savings --reset` deletes them.
+
+A program on the same machine can change the three output settings while the proxy runs, with a JSON object such as `{"SVIGRUM_OUTPUT_SHAPER": "1"}` sent to `POST /admin/runtime-env`. Conversations that have begun keep what they began with.
 
 ## Build
 
@@ -91,6 +106,11 @@ The parity tests compare the output with recorded answers of Headroom, in `svigr
 | Originals live for 30 minutes after their last use, not after their creation | Their markers are still in the conversation |
 | Requests with `previous_response_id` are not compressed | They do not show which tools the outputs come from |
 | Usage numbers only cover the last request when the proxy answered a retrieval in between | As in Headroom |
+| Savings are reported in tokens, not in money | A price list would soon be out of date |
+| `output-savings` only compares with held-out conversations | Headroom can also compare with a baseline from its `learn` command, which is out of scope |
+| Changing the output settings only affects new conversations | It would invalidate the provider's cache for the others |
+| The tokens of a model's reasoning do not count as output that steering can shorten | The instruction is about the text |
+| MCP: tools named `compress`, `retrieve` and `stats`, over standard input and output only, without Headroom's file reader | `PROJECT.md` |
 | No telemetry, update check or usage polling | Only the provider, GitHub sign-in and model downloads are contacted |
 
 ## Licence

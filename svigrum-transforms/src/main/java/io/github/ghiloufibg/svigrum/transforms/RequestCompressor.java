@@ -60,14 +60,25 @@ public final class RequestCompressor implements AutoCloseable {
    *
    * @param tokens how many tokens the conversation and the tools had
    * @param saved how many of them are not sent
+   * @param newTokens the tokens of the messages that no earlier request had
+   * @param newSaved how many of those are not sent
    * @param steps how often each step was used for the new messages
    * @param hasRetrieval whether the retrieval tool was added
    */
   public record Result(
-      Json.Obj request, int tokens, int saved, Map<String, Integer> steps, boolean hasRetrieval) {}
+      Json.Obj request,
+      int tokens,
+      int saved,
+      int newTokens,
+      int newSaved,
+      Map<String, Integer> steps,
+      boolean hasRetrieval) {}
 
   private record ToolSizes(
       Json.Arr tools, Optional<Json.Obj> retrieval, Json.Arr compacted, int tokens, int saved) {}
+
+  /** The size of a system prompt that is not part of the conversation. */
+  private record PromptSize(Json prompt, int tokens) {}
 
   private final CompressionMode mode;
   private final Step step;
@@ -77,6 +88,8 @@ public final class RequestCompressor implements AutoCloseable {
   private final ExecutorService threads;
   private final SentMessages sent;
   private final AtomicReference<String> lastPrompt = new AtomicReference<>("");
+  private final AtomicReference<PromptSize> lastPromptSize =
+      new AtomicReference<>(new PromptSize(Json.NULL, 0));
   private final AtomicReference<ToolSizes> lastTools = new AtomicReference<>(NO_TOOLS);
 
   public RequestCompressor(
@@ -150,7 +163,7 @@ public final class RequestCompressor implements AutoCloseable {
     final List<Json> messages = request.list(format.history());
     // With an earlier response's id, only the provider knows which calls the outputs belong to.
     if (messages.isEmpty() || request.text("previous_response_id") != null) {
-      return new Result(request, 0, 0, Map.of(), false);
+      return new Result(request, 0, 0, 0, 0, Map.of(), false);
     }
     final String model = request.text("model");
     final TokenCounter tokens = new RememberedCounts(ModelTokens.of(model == null ? "" : model));
@@ -175,14 +188,19 @@ public final class RequestCompressor implements AutoCloseable {
     final List<Json> outgoing =
         new ArrayList<>(rewritten.map(Rewritten::messages).orElse(replayed));
     final ToolSizes tools = compactTools(request, retrieval, tokens);
-    int before = tools.tokens();
+    int before = tools.tokens() + promptTokens(format, request, tokens);
     int saved = tools.saved();
+    int newTokens = 0;
+    int newSaved = 0;
     for (int i = 0; i < messages.size(); i++) {
       if (i >= known.size()) {
         if (i >= start) {
           outgoing.set(i, Conversation.withAdditions(outgoing.get(i), additions));
         }
-        sent.remember(hashes.get(i), compare(messages.get(i), outgoing.get(i), tokens));
+        final SentMessages.Sent message = compare(messages.get(i), outgoing.get(i), tokens);
+        newTokens += message.tokens();
+        newSaved += message.saved();
+        sent.remember(hashes.get(i), message);
       }
     }
     for (final SentMessages.Sent message : sent.find(hashes, FOREVER)) {
@@ -197,7 +215,13 @@ public final class RequestCompressor implements AutoCloseable {
       compressed = compressed.with(format.history(), new Json.Arr(outgoing));
     }
     return new Result(
-        compressed, before, saved, rewritten.map(Rewritten::steps).orElse(Map.of()), canRetrieve);
+        compressed,
+        before,
+        saved,
+        newTokens,
+        newSaved,
+        rewritten.map(Rewritten::steps).orElse(Map.of()),
+        canRetrieve);
   }
 
   /**
@@ -277,6 +301,26 @@ public final class RequestCompressor implements AutoCloseable {
         before,
         before - Conversation.tokens(outgoing, tokens),
         keys);
+  }
+
+  private int promptTokens(
+      final ApiFormat format, final Json.Obj request, final TokenCounter tokens) {
+    final Json prompt =
+        switch (format) {
+          case CHAT -> null;
+          case RESPONSES -> request.get("instructions");
+          case ANTHROPIC -> request.get("system");
+        };
+    if (prompt == null) {
+      return 0;
+    }
+    final PromptSize last = lastPromptSize.get();
+    if (last.prompt().equals(prompt)) {
+      return last.tokens();
+    }
+    final PromptSize size = new PromptSize(prompt, Conversation.tokens(prompt, tokens));
+    lastPromptSize.set(size);
+    return size.tokens();
   }
 
   private ToolSizes compactTools(

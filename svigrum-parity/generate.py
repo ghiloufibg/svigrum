@@ -348,6 +348,105 @@ def tools(rng):
     return {"tools": listed}, {"tools": payload["tools"]}
 
 
+def steering(rng):
+    from headroom.proxy import output_savings, output_shaper
+    from headroom.proxy.output_verbosity_policy import steering_text
+
+    block = steering_text(rng.randint(1, 4))
+    texts = ["Fix it", " ", "", "Fix it\n\n" + block, block, "You are an agent.\n\n", "a " + block + "\n\nb", "naïve 漢"]
+
+    def content(kind):
+        if rng.random() < 0.5:
+            return rng.choice(texts)
+        parts = [{"type": kind, "text": rng.choice(texts)} for _ in range(rng.randint(0, 3))]
+        if rng.random() < 0.3:
+            parts.append({"type": rng.choice(["image", "input_image", "input_file", "document"]), "url": "x"})
+        return parts
+
+    def result():
+        block = {"type": "tool_result", "tool_use_id": "t", "content": "ok"}
+        return block | ({"is_error": rng.random() < 0.5} if rng.random() < 0.5 else {})
+
+    kind = rng.choice(["chat", "responses", "anthropic"])
+    model = rng.choice(["gpt-5", "claude-sonnet-4-5", "claude-opus-4", "o3", "Claude-Haiku-4"])
+    body = {"model": model}
+    if rng.random() < 0.5:
+        body["tools"] = [{"name": "bash"}]
+    if kind == "responses":
+        if rng.random() < 0.7:
+            body["instructions"] = rng.choice(texts)
+        items = [
+            {"role": "user", "content": content("input_text")},
+            {"type": "message", "role": "user", "content": content("input_text")},
+            {"type": "function_call", "call_id": "c", "name": "bash", "arguments": "{}"},
+            {"type": "function_call_output", "call_id": "c", "output": "ok"},
+            {"type": "reasoning", "summary": []},
+            {"type": "message", "role": "assistant", "content": [{"type": "output_text", "text": "a"}]},
+            {"type": "item_reference", "id": "x"},
+            {"type": "input_text", "text": rng.choice(texts)},
+        ]
+        body["input"] = rng.choice(texts) if rng.random() < 0.2 else rng.choices(items, k=rng.randint(1, 5))
+        if rng.random() < 0.3:
+            body[rng.choice(["conversation", "session_id"])] = rng.choice(["abc", "auto", {"id": "d"}, {"x": 1}])
+        if rng.random() < 0.3:
+            body["metadata"] = {rng.choice(["session_id", "thread_id", "other"]): rng.choice(["abc", "auto"])}
+    else:
+        messages = [
+            {"role": "user", "content": content("text")},
+            {"role": "assistant", "content": "a"},
+            {"role": "user", "content": [result() for _ in range(rng.randint(1, 3))]},
+            {"role": "tool", "tool_call_id": "c", "content": "ok"},
+        ]
+        if kind == "chat":
+            messages.append({"role": rng.choice(["system", "developer"]), "content": content("text")})
+        elif rng.random() < 0.8:
+            body["system"] = content("text")
+        body["messages"] = rng.choices(messages, k=rng.randint(1, 5))
+    level, share, tokens = rng.randint(0, 4), rng.choice([0, 0.1, 0.5, 1]), rng.choice([1999, 2000, 9000, 32000, 200000])
+    arguments = json.loads(json.dumps({"format": kind, "body": body, "level": level, "share": share, "tokens": tokens}))
+    # Repeated messages must not be the same object, since steering changes them in place.
+    body = json.loads(json.dumps(body))
+    key = output_savings.conversation_key_from_body(body)
+    turn = (
+        output_shaper.classify_openai_responses_input(body["input"])
+        if kind == "responses"
+        else output_shaper.classify_turn(body["messages"])
+    )
+    group = output_savings.stratum_key(
+        turn_kind=turn.value, input_tokens=tokens, model=model, has_tools=bool(body.get("tools"))
+    )
+    shape = {
+        "chat": output_shaper.shape_openai_chat_request,
+        "responses": output_shaper.shape_openai_responses_request,
+        "anthropic": output_shaper.shape_request,
+    }[kind]
+    shape(body, output_shaper.OutputShaperSettings(enabled=True, verbosity_level=level))
+    held = output_savings.assign_arm(key, share) == "control"
+    return arguments, {"key": key, "group": group, "held": held, "body": body}
+
+
+def outputs(rng):
+    from headroom.proxy.output_savings import SavingsLedger
+
+    ledger, answers = SavingsLedger(), []
+    count = rng.choice([4, 12, 40, 80])
+    noise = rng.choice([5, 60, 400])
+    for conversation in range(count):
+        held = rng.random() < 0.5
+        for _ in range(rng.randint(1, 4)):
+            group = rng.choice(["a", "a", "a", "b", "c" if held else "d"])
+            tokens = max(0, int(rng.gauss(500 if held else 400, noise)))
+            answers.append({"held": held, "group": group, "tokens": tokens, "conversation": str(conversation)})
+            ledger.record("control" if held else "treatment", group, tokens, str(conversation))
+    estimate = ledger.best_estimate()
+    rounded = lambda value: str(round(value * 1000))
+    return {"answers": answers}, {
+        "estimate": [rounded(v) for v in (estimate.tokens_saved, estimate.pct, estimate.ci_low_pct, estimate.ci_high_pct)]
+        if estimate.kind == "measured"
+        else []
+    }
+
+
 def volatile(rng):
     import uuid
 
@@ -374,10 +473,12 @@ GENERATORS = {
     "items": items,
     "log": log,
     "messages": messages,
+    "outputs": outputs,
     "parts": parts,
     "passages": passages,
     "route": route,
     "search": search,
+    "steering": steering,
     "table": table,
     "text": text,
     "tokens": tokens,

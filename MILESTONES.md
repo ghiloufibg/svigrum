@@ -192,11 +192,11 @@ One compressor per session, each merged only when its corpus is green. Order: hi
 
 ## M9: MCP and measurement
 
-- [ ] MCP server over stdio: `compress`, `retrieve`, `stats`
-- [ ] `mcp install` for Copilot CLI: our own design, reversible, leaving other entries untouched
-- [ ] `savings` and `perf`
-- [ ] Output verbosity steering and holdout; `output-savings` with its confidence interval
-- [ ] `POST /admin/runtime-env`
+- [x] MCP server over stdio: `compress`, `retrieve`, `stats`
+- [x] `mcp install` for Copilot CLI: our own design, reversible, leaving other entries untouched
+- [x] `savings` and `perf`
+- [x] Output verbosity steering and holdout; `output-savings` with its confidence interval
+- [x] `POST /admin/runtime-env`
 
 **Exit gate**
 - The real Copilot CLI lists and calls the MCP tools.

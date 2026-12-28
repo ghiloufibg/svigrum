@@ -17,7 +17,11 @@ import picocli.CommandLine.Command;
       WrapCommand.class,
       UnwrapCommand.class,
       CopilotAuthCommand.class,
-      DoctorCommand.class
+      DoctorCommand.class,
+      McpCommand.class,
+      SavingsCommand.class,
+      OutputSavingsCommand.class,
+      PerfCommand.class
     })
 public final class Main {
   private final Settings settings;

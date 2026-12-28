@@ -15,6 +15,7 @@ import io.github.ghiloufibg.svigrum.core.Version;
 import io.github.ghiloufibg.svigrum.core.json.Json;
 import io.github.ghiloufibg.svigrum.core.json.JsonReader;
 import io.github.ghiloufibg.svigrum.core.json.JsonWriter;
+import io.github.ghiloufibg.svigrum.metrics.RequestLog;
 import io.github.ghiloufibg.svigrum.policy.AuthClassifier;
 import io.github.ghiloufibg.svigrum.policy.AuthMode;
 import java.io.FilterInputStream;
@@ -44,6 +45,7 @@ public final class ProxyServer implements AutoCloseable {
   private static final Pattern PROJECT_PREFIX = Pattern.compile("^/p/[^/]+(?=/|$)");
   private static final int STREAM_BUFFER = 16 * 1024;
   private static final int BACKLOG = 128;
+  private static final int MAX_SETTINGS_REQUEST = 16 * 1024;
   private static final int MAX_KEY_REQUEST = 1024;
   private static final List<String> BYPASS = List.of("X-Svigrum-Bypass", "X-Headroom-Bypass");
   private static final Set<String> READABLE = Set.of("identity", "gzip");
@@ -57,6 +59,8 @@ public final class ProxyServer implements AutoCloseable {
   private final ExecutorService threads;
   private final ProxyStats stats = new ProxyStats();
   private final Compression compression;
+  private final SteeringSettings steering;
+  private final Optional<RequestLog> requestLog;
   private final Instant started = Instant.now();
 
   private ProxyServer(
@@ -64,7 +68,12 @@ public final class ProxyServer implements AutoCloseable {
       throws IOException {
     this.auth = auth;
     this.config = config;
-    this.compression = new Compression(config.compression(), stats);
+    this.steering = new SteeringSettings(settings);
+    this.compression = new Compression(config.compression(), new Steerer(steering), stats);
+    this.requestLog =
+        settings.isOn("STATELESS")
+            ? Optional.empty()
+            : Optional.of(new RequestLog(settings.home()));
     this.server = HttpServer.create(new InetSocketAddress(config.host(), config.port()), BACKLOG);
     this.upstream = new UpstreamClient(settings, config.connectTimeout());
     this.threads = Executors.newVirtualThreadPerTaskExecutor();
@@ -133,6 +142,7 @@ public final class ProxyServer implements AutoCloseable {
       switch (path) {
         case "/health", "/livez", "/readyz" -> sendJson(exchange, 200, health());
         case "/stats" -> sendJson(exchange, 200, stats.toJson());
+        case "/admin/runtime-env" -> changeSettings(exchange);
         default -> {
           if (path.equals("/v1/retrieve") || path.startsWith("/v1/retrieve/")) {
             retrieve(exchange, path);
@@ -163,6 +173,27 @@ public final class ProxyServer implements AutoCloseable {
         "pid", Json.of(ProcessHandle.current().pid()),
         "standalone", Json.of(config.standalone()),
         "uptime_seconds", Json.of(Duration.between(started, Instant.now()).toSeconds()));
+  }
+
+  private void changeSettings(final HttpExchange exchange) throws IOException {
+    if (!exchange.getRemoteAddress().getAddress().isLoopbackAddress()) {
+      sendError(exchange, 403, "local_only", "Settings can only be changed from this machine");
+      return;
+    }
+    if (!exchange.getRequestMethod().equals("POST")) {
+      sendError(exchange, 405, "method_not_allowed", "Use POST");
+      return;
+    }
+    try {
+      final Json.Obj values =
+          JsonReader.readObject(exchange.getRequestBody().readNBytes(MAX_SETTINGS_REQUEST));
+      sendJson(
+          exchange,
+          200,
+          Json.object("applied", steering.change(values), "runtime_env", steering.toJson()));
+    } catch (final SvigrumWireFormatException e) {
+      sendError(exchange, 400, "invalid_request", "Expected a JSON object of names and values");
+    }
   }
 
   /** Gives originals to people and local tools; the model gets them through its tool. */
@@ -228,15 +259,27 @@ public final class ProxyServer implements AutoCloseable {
         mode,
         String.valueOf(body.length),
         String.valueOf(outgoing.length));
-    if (prepared.filter(Compression.Prepared::canRetrieve).isPresent()) {
-      relay(
-          exchange,
-          prepared.get(),
-          upstream.send(upstreamRequest(exchange, path, outgoing, Purpose.READ_ANSWER)),
-          next -> send(exchange, path, next));
-    } else {
+    if (prepared.isEmpty()) {
       relay(exchange, upstream.send(upstreamRequest(exchange, path, outgoing, Purpose.RELAY)));
+      return;
     }
+    final Compression.Prepared request = prepared.get();
+    final Purpose purpose = request.mustReadAnswer() ? Purpose.READ_ANSWER : Purpose.RELAY;
+    final HttpResponse<InputStream> response =
+        upstream.send(upstreamRequest(exchange, path, outgoing, purpose));
+    if (response.statusCode() != 200) {
+      relay(exchange, response);
+      return;
+    }
+    final Recorder recorder =
+        new Recorder(exchange.getResponseBody(), request.figures(), requestLog);
+    exchange.setStreams(null, recorder);
+    if (request.canRetrieve()) {
+      relay(exchange, request, response, next -> send(exchange, path, next));
+    } else {
+      relay(exchange, response);
+    }
+    recorder.complete();
   }
 
   private static boolean isCompressible(final HttpExchange exchange) {
@@ -326,7 +369,7 @@ public final class ProxyServer implements AutoCloseable {
       throws IOException {
     final String type = response.headers().firstValue("content-type").orElse("");
     final String encoding = response.headers().firstValue("content-encoding").orElse("identity");
-    if (response.statusCode() != 200 || !READABLE.contains(encoding)) {
+    if (!READABLE.contains(encoding)) {
       relay(exchange, response);
       return;
     }

@@ -3,12 +3,15 @@ package io.github.ghiloufibg.svigrum.e2e;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.ghiloufibg.svigrum.core.json.Json;
+import io.github.ghiloufibg.svigrum.core.json.JsonReader;
 import io.github.ghiloufibg.svigrum.core.json.JsonWriter;
 import io.github.ghiloufibg.svigrum.testkit.FakeAgent;
 import io.github.ghiloufibg.svigrum.testkit.FakeProvider;
 import io.github.ghiloufibg.svigrum.testkit.RecordedRequest;
 import io.github.ghiloufibg.svigrum.testkit.Reply;
 import io.github.ghiloufibg.svigrum.testkit.WireFormat;
+import io.github.ghiloufibg.svigrum.transforms.ModelTokens;
+import io.github.ghiloufibg.svigrum.transforms.TokenCounter;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -121,6 +124,61 @@ class CompressionTest {
       assertThat(text).contains("src/module" + build + "_323.c: undefined reference");
     }
     assertThat(stats()).contains("\"input_tokens_saved\":").doesNotContain("saved\":0,");
+  }
+
+  /** Counts the tokens of all texts in the recorded requests, and compares with the report. */
+  @ParameterizedTest
+  @MethodSource("formats")
+  void reported_savings_are_the_tokens_that_were_not_sent(
+      final WireFormat format, final boolean streaming) throws Exception {
+    provider.reply(
+        Reply.call("c1", "bash", "{\"command\":\"make 1\"}"),
+        Reply.call("c2", "bash", "{\"command\":\"make 2\"}"),
+        Reply.text("Done"));
+    final FakeAgent agent = agent(format, streaming, Map.of("bash", arguments -> buildLog(1)));
+    agent.run("Fix the build");
+
+    final int sent = agent.sent().stream().mapToInt(CompressionTest::tokens).sum();
+    final int forwarded =
+        provider.requests().stream()
+            .map(RecordedRequest::body)
+            .mapToInt(CompressionTest::tokens)
+            .sum();
+    final Json.Obj total = (Json.Obj) report("savings", "--json").get("total");
+    assertThat(total.get("requests")).isEqualTo(Json.of(3));
+    assertThat(total.get("input_tokens")).isEqualTo(Json.of(sent));
+    assertThat(total.get("input_tokens_saved")).isEqualTo(Json.of(sent - forwarded));
+    final Json.Obj latency = (Json.Obj) report("perf", "--json").get("total");
+    assertThat(latency.get("requests")).isEqualTo(Json.of(3));
+  }
+
+  private static int tokens(final byte[] body) {
+    final Json.Obj request = JsonReader.readObject(body);
+    final TokenCounter counter = ModelTokens.of(request.text("model"));
+    final Json history = request.get(request.get("input") == null ? "messages" : "input");
+    final Json prompt = request.get(request.get("input") == null ? "system" : "instructions");
+    return counter.count(JsonWriter.COMPACT.write(request.get("tools")))
+        + textTokens(history, counter)
+        + (prompt == null ? 0 : textTokens(prompt, counter));
+  }
+
+  private static int textTokens(final Json value, final TokenCounter counter) {
+    return switch (value) {
+      case Json.Str(final String text) -> counter.count(text);
+      case Json.Arr(final List<Json> items) ->
+          items.stream().mapToInt(item -> textTokens(item, counter)).sum();
+      case Json.Obj(final Map<String, Json> members) ->
+          members.entrySet().stream()
+              .mapToInt(member -> textTokens(member.getValue(), counter))
+              .sum();
+      default -> 0;
+    };
+  }
+
+  private Json.Obj report(final String... arguments) throws IOException {
+    final ProcessBuilder builder = new ProcessBuilder(RunningProxy.command(arguments));
+    builder.environment().put("SVIGRUM_HOME", folder.toString());
+    return JsonReader.readObject(builder.start().getInputStream().readAllBytes());
   }
 
   private String stats() throws IOException, InterruptedException {

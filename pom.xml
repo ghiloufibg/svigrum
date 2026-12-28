@@ -13,6 +13,8 @@
     <module>svigrum-compressors</module>
     <module>svigrum-transforms</module>
     <module>svigrum-ccr</module>
+    <module>svigrum-metrics</module>
+    <module>svigrum-mcp</module>
     <module>svigrum-kompress</module>
     <module>svigrum-parity</module>
     <module>svigrum-testkit</module>
@@ -59,6 +61,16 @@
       <dependency>
         <groupId>${project.groupId}</groupId>
         <artifactId>svigrum-ccr</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>${project.groupId}</groupId>
+        <artifactId>svigrum-metrics</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>${project.groupId}</groupId>
+        <artifactId>svigrum-mcp</artifactId>
         <version>${project.version}</version>
       </dependency>
       <dependency>

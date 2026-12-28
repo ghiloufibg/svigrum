@@ -8,33 +8,46 @@ import io.github.ghiloufibg.svigrum.core.ApiFormat;
 import io.github.ghiloufibg.svigrum.core.json.Json;
 import io.github.ghiloufibg.svigrum.core.json.JsonDocument;
 import io.github.ghiloufibg.svigrum.core.json.JsonReader;
+import io.github.ghiloufibg.svigrum.metrics.Conversation;
+import io.github.ghiloufibg.svigrum.metrics.RequestRecord;
 import io.github.ghiloufibg.svigrum.policy.AuthMode;
 import io.github.ghiloufibg.svigrum.policy.CompressionPolicy;
 import io.github.ghiloufibg.svigrum.transforms.ProseCompressor;
 import io.github.ghiloufibg.svigrum.transforms.RequestCompressor;
 import java.time.Clock;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.TimeUnit;
 
 /** Compresses requests for the proxy, and gives originals back. */
 final class Compression implements AutoCloseable {
   private static final System.Logger LOG = System.getLogger(Compression.class.getName());
+  private static final int SHORT_KEY = 12;
   private static final int MAX_BODY = 16 * 1024 * 1024;
 
   /**
    * A request as it will be sent.
    *
    * @param canRetrieve whether the answer may hold calls of the retrieval tool
+   * @param figures what to record about the request
    */
-  record Prepared(ApiFormat format, Json.Obj request, byte[] body, boolean canRetrieve) {}
+  record Prepared(
+      ApiFormat format, Json.Obj request, byte[] body, boolean canRetrieve, RequestRecord figures) {
+    boolean mustReadAnswer() {
+      return canRetrieve || figures.answer().isPresent();
+    }
+  }
 
   private final CompressionConfig config;
   private final OriginalStore store;
   private final RetrievalLoop retrievals;
   private final RequestCompressor compressor;
+  private final Steerer steerer;
   private final ProxyStats stats;
 
-  Compression(final CompressionConfig config, final ProxyStats stats) {
+  Compression(final CompressionConfig config, final Steerer steerer, final ProxyStats stats) {
+    this.steerer = steerer;
     this.config = config;
     this.stats = stats;
     store =
@@ -67,6 +80,7 @@ final class Compression implements AutoCloseable {
     if (!config.isEnabled() || body.length > MAX_BODY) {
       return Optional.empty();
     }
+    final long start = System.nanoTime();
     try {
       final JsonDocument document = JsonReader.readWithSource(body);
       final Json.Obj request = document.root();
@@ -80,13 +94,26 @@ final class Compression implements AutoCloseable {
       final RequestCompressor.Result result =
           compressor.compress(format, request, tool, retrievals::additions);
       stats.compression(result.tokens(), result.saved(), result.steps());
-      final boolean hasTool = tool.isPresent() && result.hasRetrieval();
+      final String conversation = Conversation.key(request);
+      final Optional<Steerer.Steered> steered =
+          steerer.steer(format, result.request(), conversation, result.tokens());
+      final Json.Obj outgoing = steered.map(Steerer.Steered::request).orElse(result.request());
+      final byte[] sent = outgoing.equals(request) ? body : document.write(outgoing);
+      final RequestRecord figures =
+          new RequestRecord(
+              Instant.now(),
+              request.text("model") == null ? "" : request.text("model"),
+              conversation.substring(0, SHORT_KEY),
+              result.tokens(),
+              result.saved(),
+              result.newTokens(),
+              result.newSaved(),
+              TimeUnit.NANOSECONDS.toMicros(System.nanoTime() - start),
+              result.steps(),
+              steered.map(
+                  answer -> new RequestRecord.Answer(answer.isHeldOut(), answer.group(), 0)));
       return Optional.of(
-          new Prepared(
-              format,
-              result.request(),
-              result.request().equals(request) ? body : document.write(result.request()),
-              hasTool));
+          new Prepared(format, outgoing, sent, tool.isPresent() && result.hasRetrieval(), figures));
     } catch (final RuntimeException e) {
       // The message may quote the request.
       LOG.log(
