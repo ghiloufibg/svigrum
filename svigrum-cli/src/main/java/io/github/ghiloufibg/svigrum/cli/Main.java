@@ -12,7 +12,13 @@ import picocli.CommandLine.Command;
     description = "Compresses what Copilot CLI sends to its model provider.",
     mixinStandardHelpOptions = true,
     versionProvider = Main.VersionText.class,
-    subcommands = {ProxyCommand.class, WrapCommand.class, DoctorCommand.class})
+    subcommands = {
+      ProxyCommand.class,
+      WrapCommand.class,
+      UnwrapCommand.class,
+      CopilotAuthCommand.class,
+      DoctorCommand.class
+    })
 public final class Main {
   private final Settings settings;
 

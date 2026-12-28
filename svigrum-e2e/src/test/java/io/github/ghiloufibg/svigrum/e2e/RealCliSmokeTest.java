@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.ghiloufibg.svigrum.core.json.Json;
 import io.github.ghiloufibg.svigrum.core.json.JsonWriter;
+import io.github.ghiloufibg.svigrum.testkit.FakeGitHub;
 import io.github.ghiloufibg.svigrum.testkit.FakeProvider;
 import io.github.ghiloufibg.svigrum.testkit.RecordedRequest;
 import io.github.ghiloufibg.svigrum.testkit.Reply;
@@ -12,8 +13,11 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.TimeUnit;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -60,6 +64,22 @@ class RealCliSmokeTest {
     return Reply.call("call_1", "bash", JsonWriter.COMPACT.write(arguments));
   }
 
+  @Test
+  void the_real_cli_uses_a_github_login() throws Exception {
+    try (FakeGitHub gitHub = FakeGitHub.start()) {
+      gitHub.modelRule(RealCliSmokeTest::answer);
+      final Map<String, String> login = new HashMap<>(gitHub.environment());
+      login.put("GITHUB_COPILOT_TOKEN", FakeGitHub.GITHUB_TOKEN);
+      final Process process =
+          run(List.of("wrap", "copilot", "--port", "0", "--subscription"), "gpt-5", login);
+      final String output = new String(process.getInputStream().readAllBytes());
+      assertThat(process.waitFor(2, TimeUnit.MINUTES)).isTrue();
+      capture(gitHub.server().requests(), "github-subscription");
+      assertThat(output).contains("All done").doesNotContain("fake-api-token");
+      assertThat(folder.resolve("made.txt")).hasContent("smoke");
+    }
+  }
+
   private Process start(
       final String upstream, final String provider, final String wireApi, final String model)
       throws IOException {
@@ -69,6 +89,13 @@ class RealCliSmokeTest {
       arguments.addAll(List.of("--wire-api", wireApi));
     }
     arguments.addAll(List.of("--openai-api-url", upstream, "--anthropic-api-url", upstream));
+    return run(arguments, model, Map.of("COPILOT_PROVIDER_API_KEY", "sk-smoke-test"));
+  }
+
+  private Process run(
+      final List<String> wrap, final String model, final Map<String, String> variables)
+      throws IOException {
+    final List<String> arguments = new ArrayList<>(wrap);
     arguments.addAll(
         List.of("--", "--model", model, "--allow-all-tools", "-p", "Create the file made.txt"));
     final ProcessBuilder builder =
@@ -76,16 +103,15 @@ class RealCliSmokeTest {
             .directory(folder.toFile())
             .redirectInput(ProcessBuilder.Redirect.from(new File("/dev/null")))
             .redirectErrorStream(true);
-    builder
-        .environment()
-        .merge(
-            "PATH",
-            System.getProperty("svigrum.agent.folder"),
-            (path, agent) -> agent + File.pathSeparator + path);
-    builder.environment().put("COPILOT_OFFLINE", "true");
-    builder.environment().put("COPILOT_PROVIDER_API_KEY", "sk-smoke-test");
-    builder.environment().put("HOME", folder.toString());
-    builder.environment().put("SVIGRUM_HOME", folder.resolve(".svigrum").toString());
+    final Map<String, String> environment = builder.environment();
+    environment.merge(
+        "PATH",
+        System.getProperty("svigrum.agent.folder"),
+        (path, agent) -> agent + File.pathSeparator + path);
+    environment.put("COPILOT_OFFLINE", "true");
+    environment.put("HOME", folder.toString());
+    environment.put("SVIGRUM_HOME", folder.resolve(".svigrum").toString());
+    environment.putAll(variables);
     return builder.start();
   }
 

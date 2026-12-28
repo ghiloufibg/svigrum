@@ -32,7 +32,7 @@ Found by reading Headroom **v0.46.0** (commit `af9f752c802aa9f249aa5be89e10f3f6b
 | `unwrap copilot` removes a marker-delimited profile block | In v0.46.0 the command only stops the local proxy (`cli/wrap.py`). Durable setup belongs to the install commands | Port the small command. Durable setup comes after 1.0 (D3) |
 | `mcp install` for Copilot CLI is ported | Headroom's `mcp_registry` has no Copilot entry | New feature with no parity reference: specify it ourselves (M9) |
 | HTMLExtractor is ported | It wraps the Python library `trafilatura`, which is only in the `html` extra. The `slim-nonroot` image is built with `proxy,bedrock,redis`, so there HTML should pass through unchanged. Confirm in the image | Passed through (D4). Porting `trafilatura` would be a large project of its own |
-| Copilot CLI sends a `github-copilot/` User-Agent, so its traffic counts as subscription | Copilot CLI 1.0.129 sends `copilot-agent-runtime/1.0.129` in own-key mode, which no Headroom rule matches. The token then decides: an `sk-` key is PAYG, so the aggressive policy applies | The fake agent and request corpus must use the real User-Agent as well as the documented one. Check what subscription mode sends in M4 |
+| Copilot CLI sends a `github-copilot/` User-Agent, so its traffic counts as subscription | Copilot CLI 1.0.129 sends `copilot-agent-runtime/1.0.129` in own-key mode, which no Headroom rule matches. The token then decides: an `sk-` key is PAYG, so the aggressive policy applies | The fake agent and request corpus must use the real User-Agent as well as the documented one. `--subscription` sends the same User-Agent, so Headroom applies the aggressive policy there too |
 | - | Headroom labels any unidentified caller of `/v1/responses` as Codex (`x-client: codex`), and the real User-Agent is unidentified | Do not send that header upstream. Look for Codex-only behaviour in the request-level corpus |
 | Seven content types | The router also has tabular, structured config, mixed content and JSON minifier strategies, plus lossless folds that run first | Added to M5 and M7 |
 | - | The model files are large: the preferred int8 Kompress model is 261 MB | Show download progress and never block a request on it (M8) |
@@ -68,9 +68,9 @@ Decisions, all approved by the project owner:
 - [x] Maven multi-module build with only the modules M1 to M3 need; add the others when their milestone starts
 - [x] Formatter, Checkstyle test-name rule, enforcer allow list, `pre-commit` hook running `mvn verify`
 - [x] `svigrum-core`: configuration (`SVIGRUM_` with `HEADROOM_` fallback), exceptions, logging
-- [ ] `svigrum --version` as a native executable, built by CI on Windows, macOS and Linux
+- [x] `svigrum --version` as a native executable, built by CI on Windows, macOS and Linux
 - [x] Spike: HTTP server, virtual threads and streaming HTTPS client in a native image
-- [ ] Spike: load ONNX Runtime through FFM in a native Windows executable and run one Kompress inference; if it fails, repeat with JNI
+- [ ] Spike: load ONNX Runtime through FFM in a native Windows executable and run one Kompress inference; if it fails, repeat with JNI. **Partly done:** FFM works in native executables on Windows, macOS and Linux, proven in CI with the Magika model, so JNI is not needed. The Kompress model itself still has to run
 
 **Exit gate**
 - CI is green on all three systems, and the native executable starts in under 100 ms on each.
@@ -111,13 +111,13 @@ If both ONNX routes fail, M8 leaves 1.0, and prose uses TextCrusher. Everything 
 
 ## M4: Subscription mode
 
-- [ ] Fake GitHub: device flow, token exchange, scriptable failures
-- [ ] `copilot-auth login`, `status`, `logout`, with an owner-only token file (ACLs on Windows)
-- [ ] Token resolution order, exchange, caching and refresh during a session
-- [ ] API host selection: advertised plan hosts, enterprise settings, explicit override
-- [ ] `wrap copilot --subscription`, including wire API choice per model and `--model auto`
-- [ ] `wrap copilot --native`, and the error for a GitHub login without a provider key (D2)
-- [ ] `unwrap copilot`: stop the proxy (D3)
+- [x] Fake GitHub: device flow, token exchange, scriptable failures
+- [x] `copilot-auth login`, `status`, `logout`, with an owner-only token file (ACLs on Windows)
+- [x] Token resolution order, exchange, caching and refresh during a session
+- [x] API host selection: advertised plan hosts, enterprise settings, explicit override
+- [x] `wrap copilot --subscription`, including wire API choice per model and `--model auto`
+- [x] `wrap copilot --native`, and the error for a GitHub login without a provider key (D2)
+- [x] `unwrap copilot`: stop the proxy (D3)
 
 **Exit gate**
 - A session runs from login to answer against the fake GitHub, with a token refresh in the middle.

@@ -1,7 +1,9 @@
 package io.github.ghiloufibg.svigrum.cli;
 
+import io.github.ghiloufibg.svigrum.copilot.SubscriptionAuth;
 import io.github.ghiloufibg.svigrum.proxy.ProxyConfig;
 import io.github.ghiloufibg.svigrum.proxy.ProxyServer;
+import java.util.Optional;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
 import picocli.CommandLine.Command;
@@ -26,7 +28,8 @@ final class ProxyCommand implements Callable<Integer> {
   public Integer call() throws InterruptedException {
     final ProxyConfig configured = options.apply(parent.settings());
     final ProxyConfig config = host == null ? configured : configured.withHost(host);
-    final ProxyServer proxy = ProxyServer.start(config, parent.settings());
+    final SubscriptionAuth auth = SubscriptionAuth.fromSettings(parent.settings());
+    final ProxyServer proxy = ProxyServer.start(config, parent.settings(), Optional.of(auth));
     Runtime.getRuntime().addShutdownHook(new Thread(proxy::close));
     System.out.println("Svigrum is listening on http://" + config.host() + ":" + proxy.port());
     System.out.println("  OpenAI requests go to    " + config.openAiUrl());

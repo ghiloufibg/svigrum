@@ -2,11 +2,11 @@ package io.github.ghiloufibg.svigrum.proxy;
 
 import com.sun.net.httpserver.Headers;
 import java.net.http.HttpHeaders;
-import java.net.http.HttpRequest;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.TreeSet;
 
 /** Copies end-to-end headers between the agent and the upstream, and drops connection headers. */
@@ -30,14 +30,16 @@ final class ForwardedHeaders {
 
   private ForwardedHeaders() {}
 
-  static void toUpstream(final Headers source, final HttpRequest.Builder target) {
+  static Map<String, List<String>> toUpstream(final Headers source) {
+    final Map<String, List<String>> target = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
     final Set<String> connectionBound = connectionBound(source.get("Connection"));
     source.forEach(
         (name, values) -> {
           if (isEndToEnd(name, connectionBound)) {
-            values.forEach(value -> target.header(name, value));
+            target.put(name, List.copyOf(values));
           }
         });
+    return target;
   }
 
   static void toAgent(final HttpHeaders source, final Headers target) {

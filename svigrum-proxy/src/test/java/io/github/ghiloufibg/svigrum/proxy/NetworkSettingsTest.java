@@ -58,9 +58,10 @@ class NetworkSettingsTest {
   })
   void upstream_addresses_follow_the_reference(
       final String base, final String path, final String expected) {
+    final boolean gitHub = base.contains("copilot");
     final ProxyConfig config =
         ProxyConfig.from(Settings.of(Map.of())).withOpenAiUrl(base).withAnthropicUrl(base);
-    assertThat(UpstreamRoute.resolve(config, path, null, false)).hasToString(expected);
+    assertThat(UpstreamRoute.resolve(config, path, null, false, gitHub)).hasToString(expected);
   }
 
   @Test

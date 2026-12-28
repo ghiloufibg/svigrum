@@ -30,6 +30,10 @@ final class ProxyStats {
     bytesForwarded.add(forwarded);
   }
 
+  long requests() {
+    return requests.sum();
+  }
+
   void upstreamFailure() {
     upstreamFailures.increment();
   }

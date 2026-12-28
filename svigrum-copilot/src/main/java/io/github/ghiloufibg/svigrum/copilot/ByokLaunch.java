@@ -32,7 +32,7 @@ public final class ByokLaunch {
     }
     environment.put("COPILOT_PROVIDER_TYPE", provider.name().toLowerCase(Locale.ROOT));
     environment.remove("COPILOT_PROVIDER_WIRE_API");
-    final String root = "http://127.0.0.1:" + port + projectPrefix(project);
+    final String root = root(port, project);
     if (provider == ProviderType.ANTHROPIC) {
       environment.put("COPILOT_PROVIDER_BASE_URL", root);
     } else {
@@ -42,9 +42,27 @@ public final class ByokLaunch {
     return Map.copyOf(environment);
   }
 
+  static String root(final int port, final String project) {
+    return "http://127.0.0.1:" + port + projectPrefix(project);
+  }
+
+  static boolean isAuto(final String model) {
+    return model.strip().equalsIgnoreCase("auto");
+  }
+
+  /** Whether the environment holds a key for the given provider. */
+  public static boolean hasKey(final Map<String, String> environment, final ProviderType provider) {
+    return !environment.getOrDefault(KEY, "").isBlank()
+        || !environment.getOrDefault(keyVariable(provider), "").isBlank();
+  }
+
+  private static String keyVariable(final ProviderType provider) {
+    return provider == ProviderType.ANTHROPIC ? "ANTHROPIC_API_KEY" : "OPENAI_API_KEY";
+  }
+
   private static String providerKey(
       final Map<String, String> environment, final ProviderType provider) {
-    final String name = provider == ProviderType.ANTHROPIC ? "ANTHROPIC_API_KEY" : "OPENAI_API_KEY";
+    final String name = keyVariable(provider);
     final String key = environment.getOrDefault(name, "");
     if (key.isBlank()) {
       throw new SvigrumAuthException("No provider API key found. Set " + name + " or " + KEY + ".");
@@ -84,10 +102,10 @@ public final class ByokLaunch {
   }
 
   public static void requireConcreteModel(final Optional<String> model) {
-    if (model.filter(name -> name.strip().equalsIgnoreCase("auto")).isPresent()) {
+    if (model.filter(ByokLaunch::isAuto).isPresent()) {
       throw new SvigrumConfigException(
           "'--model auto' does not work with your own provider key. Name a model, for example"
-              + " --model gpt-4o.");
+              + " --model gpt-4o, or use --subscription.");
     }
   }
 }

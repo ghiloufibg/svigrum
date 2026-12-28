@@ -38,18 +38,19 @@ final class RunningProxy implements AutoCloseable {
   }
 
   static RunningProxy start(final String upstream, final Path home) throws IOException {
+    return start(
+        Map.of(
+            "SVIGRUM_HOME", home.toString(),
+            "OPENAI_TARGET_API_URL", upstream,
+            "ANTHROPIC_TARGET_API_URL", upstream),
+        ProcessBuilder.Redirect.INHERIT);
+  }
+
+  static RunningProxy start(final Map<String, String> settings, final ProcessBuilder.Redirect log)
+      throws IOException {
     final ProcessBuilder builder =
-        new ProcessBuilder(
-                command(
-                    "proxy",
-                    "--port",
-                    "0",
-                    "--openai-api-url",
-                    upstream,
-                    "--anthropic-api-url",
-                    upstream))
-            .redirectError(ProcessBuilder.Redirect.INHERIT);
-    builder.environment().putAll(Map.of("SVIGRUM_HOME", home.toString()));
+        new ProcessBuilder(command("proxy", "--port", "0")).redirectError(log);
+    builder.environment().putAll(settings);
     final Process process = builder.start();
     final BufferedReader output = process.inputReader();
     for (String line = output.readLine(); line != null; line = output.readLine()) {

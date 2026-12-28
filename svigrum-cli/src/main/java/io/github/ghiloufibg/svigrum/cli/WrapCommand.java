@@ -2,16 +2,23 @@ package io.github.ghiloufibg.svigrum.cli;
 
 import io.github.ghiloufibg.svigrum.copilot.ByokLaunch;
 import io.github.ghiloufibg.svigrum.copilot.CliProcess;
+import io.github.ghiloufibg.svigrum.copilot.GitHubLaunch;
 import io.github.ghiloufibg.svigrum.copilot.ProviderType;
+import io.github.ghiloufibg.svigrum.copilot.Subscription;
+import io.github.ghiloufibg.svigrum.copilot.SubscriptionAuth;
 import io.github.ghiloufibg.svigrum.core.Settings;
+import io.github.ghiloufibg.svigrum.core.SvigrumAuthException;
 import io.github.ghiloufibg.svigrum.core.SvigrumConfigException;
 import io.github.ghiloufibg.svigrum.proxy.ProxyConfig;
 import io.github.ghiloufibg.svigrum.proxy.ProxyServer;
+import io.github.ghiloufibg.svigrum.proxy.UpstreamAuth;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.Callable;
+import java.util.function.IntFunction;
+import picocli.CommandLine.ArgGroup;
 import picocli.CommandLine.Command;
 import picocli.CommandLine.Mixin;
 import picocli.CommandLine.Option;
@@ -33,11 +40,24 @@ final class WrapCommand implements Callable<Integer> {
 
   @Command(
       name = "copilot",
-      description = "Runs Copilot CLI with your own provider key.",
+      description = "Runs Copilot CLI with your own provider key, or with a GitHub subscription.",
       mixinStandardHelpOptions = true)
   static final class Copilot implements Callable<Integer> {
+    private static final List<String> WIRE_APIS = List.of("completions", "responses");
+
+    static final class Access {
+      @Option(names = "--subscription", description = "Use the models of your GitHub subscription.")
+      private boolean subscription;
+
+      @Option(
+          names = "--native",
+          description = "Like --subscription, keeping the agent's own login and /model switching.")
+      private boolean nativeMode;
+    }
+
     @ParentCommand private WrapCommand parent;
     @Mixin private UpstreamOptions options;
+    @ArgGroup private Access access = new Access();
 
     @Option(
         names = "--provider-type",
@@ -54,7 +74,9 @@ final class WrapCommand implements Callable<Integer> {
     @Override
     public Integer call() {
       final Settings settings = parent.parent.settings();
-      final ProviderType provider = provider();
+      if (wireApi != null && !WIRE_APIS.contains(wireApi)) {
+        throw new SvigrumConfigException("--wire-api must be completions or responses");
+      }
       final Path executable =
           CliProcess.find(settings.environment())
               .orElseThrow(
@@ -62,22 +84,107 @@ final class WrapCommand implements Callable<Integer> {
                       new SvigrumConfigException(
                           "Copilot CLI is not installed, or not on the PATH. Install it with: npm"
                               + " install -g @github/copilot"));
+      if (access.subscription || access.nativeMode) {
+        return runWithGitHub(settings, executable);
+      }
+      return runWithOwnKey(settings, executable);
+    }
+
+    private int runWithOwnKey(final Settings settings, final Path executable) {
+      final ProviderType provider = provider();
+      requireKey(settings, provider);
       final Optional<String> model = ByokLaunch.model(arguments, settings.environment());
       ByokLaunch.requireConcreteModel(model);
       if (model.isEmpty()) {
         System.err.println("svigrum: no model chosen; add --model <name> or set COPILOT_MODEL");
       }
-      try (ProxyServer proxy = startOnFreePort(options.apply(settings), settings)) {
-        final Map<String, String> environment =
-            ByokLaunch.environment(
-                settings.environment(),
-                provider,
-                Optional.ofNullable(wireApi),
-                proxy.port(),
-                workingDirectoryName());
-        System.err.println(
-            "svigrum: COPILOT_PROVIDER_BASE_URL=" + environment.get("COPILOT_PROVIDER_BASE_URL"));
-        return CliProcess.run(executable, arguments, environment);
+      return run(
+          settings,
+          options.apply(settings),
+          Optional.empty(),
+          executable,
+          arguments,
+          port ->
+              ByokLaunch.environment(
+                  settings.environment(),
+                  provider,
+                  Optional.ofNullable(wireApi),
+                  port,
+                  workingDirectoryName()));
+    }
+
+    private static void requireKey(final Settings settings, final ProviderType provider) {
+      if (!ByokLaunch.hasKey(settings.environment(), provider)
+          && new Subscription(settings).hasLogin()) {
+        throw new SvigrumAuthException(
+            "No provider API key found, but there is a GitHub login. Add --subscription or"
+                + " --native to use your GitHub subscription, or set a provider key.");
+      }
+    }
+
+    private int runWithGitHub(final Settings settings, final Path executable) {
+      if (providerType.equals("anthropic")) {
+        throw new SvigrumConfigException(
+            "--provider-type anthropic does not work with a GitHub subscription");
+      }
+      if (access.nativeMode && wireApi != null) {
+        throw new SvigrumConfigException("--native chooses the wire API itself; drop --wire-api");
+      }
+      final Subscription subscription = new Subscription(settings);
+      final Subscription.Access granted = subscription.resolve();
+      final ProxyConfig config =
+          options
+              .apply(settings)
+              .withOpenAiUrl(granted.apiUrl())
+              .withAnthropicUrl(granted.apiUrl());
+      try (SubscriptionAuth auth = SubscriptionAuth.forAccess(settings, granted)) {
+        if (access.nativeMode) {
+          return run(
+              settings,
+              config,
+              Optional.of(auth),
+              executable,
+              arguments,
+              port ->
+                  GitHubLaunch.nativeMode(settings.environment(), port, workingDirectoryName()));
+        }
+        final List<String> kept = GitHubLaunch.withoutAutoModel(arguments);
+        final String wire =
+            wireApi != null
+                ? wireApi
+                : settings
+                    .environment("COPILOT_PROVIDER_WIRE_API")
+                    .filter(WIRE_APIS::contains)
+                    .orElseGet(
+                        () ->
+                            subscription.wireApi(
+                                granted, ByokLaunch.model(kept, settings.environment())));
+        return run(
+            settings,
+            config,
+            Optional.of(auth),
+            executable,
+            kept,
+            port ->
+                GitHubLaunch.subscription(
+                    settings.environment(), wire, port, workingDirectoryName()));
+      }
+    }
+
+    private static int run(
+        final Settings settings,
+        final ProxyConfig config,
+        final Optional<UpstreamAuth> auth,
+        final Path executable,
+        final List<String> arguments,
+        final IntFunction<Map<String, String>> environment) {
+      try (ProxyServer proxy = startOnFreePort(config, settings, auth)) {
+        System.err.println("svigrum: proxying Copilot CLI on port " + proxy.port());
+        final int exitCode = CliProcess.run(executable, arguments, environment.apply(proxy.port()));
+        if (proxy.requests() == 0) {
+          System.err.println("svigrum: warning: the agent sent nothing through the proxy");
+        }
+        return exitCode;
       }
     }
 
@@ -90,9 +197,6 @@ final class WrapCommand implements Callable<Integer> {
                 throw new SvigrumConfigException(
                     "--provider-type must be auto, anthropic or openai, not " + providerType);
           };
-      if (wireApi != null && !List.of("completions", "responses").contains(wireApi)) {
-        throw new SvigrumConfigException("--wire-api must be completions or responses");
-      }
       if (wireApi != null && type == ProviderType.ANTHROPIC) {
         throw new SvigrumConfigException("--wire-api needs --provider-type openai");
       }
@@ -100,13 +204,14 @@ final class WrapCommand implements Callable<Integer> {
     }
 
     /** Sessions may overlap, so a busy port is not an error: the system then picks another one. */
-    private static ProxyServer startOnFreePort(final ProxyConfig config, final Settings settings) {
-      final ProxyConfig local = config.withHost(ProxyConfig.DEFAULT_HOST);
+    private static ProxyServer startOnFreePort(
+        final ProxyConfig config, final Settings settings, final Optional<UpstreamAuth> auth) {
+      final ProxyConfig local = config.withHost(ProxyConfig.DEFAULT_HOST).ownedByAgent();
       try {
-        return ProxyServer.start(local, settings);
+        return ProxyServer.start(local, settings, auth);
       } catch (final SvigrumConfigException e) {
         System.err.println("svigrum: port " + config.port() + " is busy, using another one");
-        return ProxyServer.start(local.withPort(0), settings);
+        return ProxyServer.start(local.withPort(0), settings, auth);
       }
     }
 

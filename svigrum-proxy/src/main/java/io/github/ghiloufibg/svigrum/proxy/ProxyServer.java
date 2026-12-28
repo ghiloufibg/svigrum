@@ -3,6 +3,7 @@ package io.github.ghiloufibg.svigrum.proxy;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import io.github.ghiloufibg.svigrum.core.Settings;
+import io.github.ghiloufibg.svigrum.core.SvigrumAuthException;
 import io.github.ghiloufibg.svigrum.core.SvigrumConfigException;
 import io.github.ghiloufibg.svigrum.core.SvigrumUpstreamException;
 import io.github.ghiloufibg.svigrum.core.Version;
@@ -20,6 +21,9 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.regex.Matcher;
@@ -36,12 +40,16 @@ public final class ProxyServer implements AutoCloseable {
 
   private final ProxyConfig config;
   private final UpstreamClient upstream;
+  private final Optional<UpstreamAuth> auth;
   private final HttpServer server;
   private final ExecutorService threads;
   private final ProxyStats stats = new ProxyStats();
   private final Instant started = Instant.now();
 
-  private ProxyServer(final ProxyConfig config, final Settings settings) throws IOException {
+  private ProxyServer(
+      final ProxyConfig config, final Settings settings, final Optional<UpstreamAuth> auth)
+      throws IOException {
+    this.auth = auth;
     this.config = config;
     this.server = HttpServer.create(new InetSocketAddress(config.host(), config.port()), BACKLOG);
     this.upstream = new UpstreamClient(settings, config.connectTimeout());
@@ -51,10 +59,15 @@ public final class ProxyServer implements AutoCloseable {
   }
 
   public static ProxyServer start(final ProxyConfig config, final Settings settings) {
+    return start(config, settings, Optional.empty());
+  }
+
+  public static ProxyServer start(
+      final ProxyConfig config, final Settings settings, final Optional<UpstreamAuth> auth) {
     // Without this, small streamed chunks wait up to 40 ms for the previous one's ACK.
     System.setProperty("sun.net.httpserver.nodelay", "true");
     try {
-      final ProxyServer proxy = new ProxyServer(config, settings);
+      final ProxyServer proxy = new ProxyServer(config, settings, auth);
       if (!proxy.server.getAddress().getAddress().isLoopbackAddress()) {
         LOG.log(
             System.Logger.Level.WARNING,
@@ -71,6 +84,11 @@ public final class ProxyServer implements AutoCloseable {
 
   public int port() {
     return server.getAddress().getPort();
+  }
+
+  /** How many requests were forwarded so far. */
+  public long requests() {
+    return stats.requests();
   }
 
   @Override
@@ -106,6 +124,9 @@ public final class ProxyServer implements AutoCloseable {
       stats.upstreamFailure();
       LOG.log(System.Logger.Level.WARNING, e.getMessage());
       sendError(exchange, 502, "upstream_unreachable", e.getMessage());
+    } catch (final SvigrumAuthException e) {
+      LOG.log(System.Logger.Level.WARNING, e.getMessage());
+      sendError(exchange, 401, "login_required", e.getMessage());
     } catch (final RuntimeException e) {
       LOG.log(System.Logger.Level.ERROR, "Unexpected failure", e);
       sendError(exchange, 500, "internal_error", "Svigrum failed to handle this request");
@@ -118,6 +139,8 @@ public final class ProxyServer implements AutoCloseable {
         "status", Json.of("healthy"),
         "ready", Json.of(true),
         "version", Json.of(Version.CURRENT),
+        "pid", Json.of(ProcessHandle.current().pid()),
+        "standalone", Json.of(config.standalone()),
         "uptime_seconds", Json.of(Duration.between(started, Instant.now()).toSeconds()));
   }
 
@@ -144,8 +167,11 @@ public final class ProxyServer implements AutoCloseable {
     final boolean anthropic =
         path.startsWith("/v1/messages")
             || exchange.getRequestHeaders().containsKey("Anthropic-version");
+    final URI base = anthropic ? config.anthropicUrl() : config.openAiUrl();
+    final Optional<UpstreamAuth> gitHub = auth.filter(candidate -> candidate.covers(base));
     final URI target =
-        UpstreamRoute.resolve(config, path, exchange.getRequestURI().getRawQuery(), anthropic);
+        UpstreamRoute.resolve(
+            config, path, exchange.getRequestURI().getRawQuery(), anthropic, gitHub.isPresent());
     final HttpRequest.BodyPublisher publisher =
         body.length == 0
             ? HttpRequest.BodyPublishers.noBody()
@@ -158,7 +184,10 @@ public final class ProxyServer implements AutoCloseable {
                 "https".equals(target.getScheme())
                     ? HttpClient.Version.HTTP_2
                     : HttpClient.Version.HTTP_1_1);
-    ForwardedHeaders.toUpstream(exchange.getRequestHeaders(), request);
+    final Map<String, List<String>> headers =
+        ForwardedHeaders.toUpstream(exchange.getRequestHeaders());
+    gitHub.ifPresent(credentials -> credentials.apply(target, headers));
+    headers.forEach((name, values) -> values.forEach(value -> request.header(name, value)));
     return request.build();
   }
 

@@ -12,7 +12,8 @@ public record ProxyConfig(
     URI anthropicUrl,
     int maxBodyBytes,
     Duration connectTimeout,
-    Duration responseTimeout) {
+    Duration responseTimeout,
+    boolean standalone) {
 
   public static final String DEFAULT_HOST = "127.0.0.1";
   public static final int DEFAULT_PORT = 8787;
@@ -30,27 +31,62 @@ public record ProxyConfig(
         url(settings.environment("ANTHROPIC_TARGET_API_URL").orElse(DEFAULT_ANTHROPIC_URL)),
         bodyLimit(settings.integer("MAX_BODY_MB", DEFAULT_MAX_BODY_MB)),
         Duration.ofSeconds(settings.integer("CONNECT_TIMEOUT_SECONDS", 10)),
-        Duration.ofSeconds(settings.integer("REQUEST_TIMEOUT_SECONDS", 300)));
+        Duration.ofSeconds(settings.integer("REQUEST_TIMEOUT_SECONDS", 300)),
+        true);
   }
 
   public ProxyConfig withHost(final String value) {
     return new ProxyConfig(
-        value, port, openAiUrl, anthropicUrl, maxBodyBytes, connectTimeout, responseTimeout);
+        value,
+        port,
+        openAiUrl,
+        anthropicUrl,
+        maxBodyBytes,
+        connectTimeout,
+        responseTimeout,
+        standalone);
   }
 
   public ProxyConfig withPort(final int value) {
     return new ProxyConfig(
-        host, port(value), openAiUrl, anthropicUrl, maxBodyBytes, connectTimeout, responseTimeout);
+        host,
+        port(value),
+        openAiUrl,
+        anthropicUrl,
+        maxBodyBytes,
+        connectTimeout,
+        responseTimeout,
+        standalone);
   }
 
   public ProxyConfig withOpenAiUrl(final String value) {
     return new ProxyConfig(
-        host, port, url(value), anthropicUrl, maxBodyBytes, connectTimeout, responseTimeout);
+        host,
+        port,
+        url(value),
+        anthropicUrl,
+        maxBodyBytes,
+        connectTimeout,
+        responseTimeout,
+        standalone);
   }
 
   public ProxyConfig withAnthropicUrl(final String value) {
     return new ProxyConfig(
-        host, port, openAiUrl, url(value), maxBodyBytes, connectTimeout, responseTimeout);
+        host,
+        port,
+        openAiUrl,
+        url(value),
+        maxBodyBytes,
+        connectTimeout,
+        responseTimeout,
+        standalone);
+  }
+
+  /** Marks a proxy that ends with the agent it serves. */
+  public ProxyConfig ownedByAgent() {
+    return new ProxyConfig(
+        host, port, openAiUrl, anthropicUrl, maxBodyBytes, connectTimeout, responseTimeout, false);
   }
 
   private static int port(final int value) {

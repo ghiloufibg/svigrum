@@ -13,15 +13,21 @@ svigrum wrap copilot -- --model claude-sonnet-4-5
 export OPENAI_API_KEY=...
 svigrum wrap copilot --provider-type openai -- --model gpt-4o
 
+svigrum copilot-auth login                                  # once
+svigrum wrap copilot --subscription -- --model gpt-5.4      # GitHub's hosted models
+
 svigrum doctor --network   # checks the installation, keys, certificates and connections
 ```
 
-`svigrum proxy` runs the proxy on its own. It listens on `127.0.0.1:8787`.
+`svigrum proxy` runs the proxy on its own. It listens on `127.0.0.1:8787`; `svigrum unwrap copilot` stops it.
+
+**Subscription mode is untested against the real GitHub.** It passes with the real CLI against a fake GitHub. `wrap copilot --native`, which keeps the agent's own login and `/model` switching, has not run with the real CLI: it only starts after contacting GitHub.
 
 | Setting | Purpose |
 |---|---|
 | `SVIGRUM_PORT`, `SVIGRUM_HOST` | Listening address |
 | `OPENAI_TARGET_API_URL`, `ANTHROPIC_TARGET_API_URL` | Upstreams |
+| `GITHUB_COPILOT_API_URL`, `GITHUB_COPILOT_ENTERPRISE_URL` | Model host for subscriptions, when GitHub's own answer is not the right one |
 | `HTTPS_PROXY`, `HTTP_PROXY`, `NO_PROXY` | Corporate proxy (`http://` proxies only) |
 | `SVIGRUM_CA_BUNDLE` | PEM file with extra trusted certificates |
 | `SVIGRUM_TLS_STRICT=0` | Turns certificate checks off; for diagnosis only |
@@ -55,6 +61,10 @@ git config core.hooksPath .githooks
 | Difference | Reason |
 |---|---|
 | `wrap copilot` never switches to a GitHub login by itself | Subscription use must be explicit |
+| Native executables on macOS do not read the Keychain's certificates: name them with `SVIGRUM_CA_BUNDLE` | GraalVM does not include that code |
+| With `--subscription`, the agent gets a placeholder key and only the proxy holds the token | Programs started by the agent inherit its environment |
+| Tokens in operating system secret stores, and the version of an installed VS Code extension, are not read | `copilot-auth login` and the variables cover the need |
+| After a session, `wrap` warns if nothing went through the proxy | Headroom searches the CLI's files for `COPILOT_API_URL`, which is no longer possible |
 | WebSocket connections are refused; Copilot CLI uses plain HTTP by default | Not needed so far |
 | Requests from web pages are refused | A page could otherwise use the local proxy |
 | HTML passes through unchanged | Headroom's reference image does not include its HTML extractor either |
@@ -68,3 +78,14 @@ Apache 2.0, as Headroom. See `LICENSE` and `NOTICE`. A ported file starts with:
 // Ported from Headroom 0.46.0: <path of the original file>
 // Copyright 2025 Headroom Contributors. Licensed under the Apache License, Version 2.0.
 ```
+
+## Measurements
+
+Transparent proxy, native Linux x64 executable, on a shared 4-core cloud machine. Compression will add to the latency.
+
+| Measure | Result |
+|---|---|
+| Start until the port answers | 8 ms (median of 11) |
+| Added latency for a 200 kB request, with a local upstream | 1.4 ms at the median, 3.0 ms at the 99th percentile |
+| Resident memory after 600 requests | 79 MB |
+| Executable size | 36 MB |
