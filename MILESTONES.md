@@ -22,16 +22,16 @@ M4 can run in parallel with M5 to M7. M9 can run in parallel with M7 and M8.
 
 ## Corrections to the spec
 
-Found by reading Headroom **v0.46.0** (commit `af9f752c802aa9f249aa5be89e10f3f6bccb5623`, 9 December 2026), the latest release at the time of writing and the proposed pin. File paths are Headroom's.
+Found by reading Headroom **v0.46.0** (commit `af9f752c802aa9f249aa5be89e10f3f6bccb5623`, 9 December 2026), the pinned version (D1). File paths are Headroom's.
 
 | `PROJECT.md` says | The source says | Effect on the plan |
 |---|---|---|
 | ONNX Runtime is only needed for Kompress | Content detection also uses it: Google's Magika model is the first detector on Linux and macOS (`transforms/detection.rs`). On Windows the default is a pure-Python regex detector, which is also the fallback elsewhere (`content_router.py`, `_resolve_detect_backend`) | Port the regex detector in M5 and Magika in M8. Record the corpus with both `HEADROOM_DETECT_BACKEND` values |
 | `max_lossy_ratio` may stop lossy compression for subscription traffic | The constants exist (0.45 PAYG and OAuth, 0.25 subscription), but no compressor reads them. The source comments call them "plumbed-but-unconsumed" | Port the constants without enforcing them. Do not assume subscription traffic is lossless-only |
-| BYOK is the default; subscription only on request | Without a provider key but with a GitHub login, `wrap copilot` silently switches to a **native** mode that redirects the CLI with `COPILOT_API_URL` instead of the BYOK variables. `--native` forces it | Native mode is missing from the spec. Decision D2 |
-| `unwrap copilot` removes a marker-delimited profile block | In v0.46.0 the command only stops the local proxy (`cli/wrap.py`). Durable setup belongs to the install commands | Port the small command. Durable setup is decision D3 |
+| BYOK is the default; subscription only on request | Without a provider key but with a GitHub login, `wrap copilot` silently switches to a **native** mode that redirects the CLI with `COPILOT_API_URL` instead of the BYOK variables. `--native` forces it | Native mode is missing from the spec. See D2 |
+| `unwrap copilot` removes a marker-delimited profile block | In v0.46.0 the command only stops the local proxy (`cli/wrap.py`). Durable setup belongs to the install commands | Port the small command. Durable setup comes after 1.0 (D3) |
 | `mcp install` for Copilot CLI is ported | Headroom's `mcp_registry` has no Copilot entry | New feature with no parity reference: specify it ourselves (M9) |
-| HTMLExtractor is ported | It wraps the Python library `trafilatura`, which is only in the `html` extra. The `slim-nonroot` image is built with `proxy,bedrock,redis`, so there HTML should pass through unchanged. Confirm in the image | Decision D4. Porting `trafilatura` would be a large project of its own |
+| HTMLExtractor is ported | It wraps the Python library `trafilatura`, which is only in the `html` extra. The `slim-nonroot` image is built with `proxy,bedrock,redis`, so there HTML should pass through unchanged. Confirm in the image | Passed through (D4). Porting `trafilatura` would be a large project of its own |
 | Seven content types | The router also has tabular, structured config, mixed content and JSON minifier strategies, plus lossless folds that run first | Added to M5 and M7 |
 | - | The model files are large: the preferred int8 Kompress model is 261 MB | Show download progress and never block a request on it (M8) |
 
@@ -44,15 +44,18 @@ Scale, from the same tag, tests included: SmartCrusher and TextCrusher together 
 - [ ] Trace the code that Copilot CLI traffic reaches: provider, `wrap`, proxy handlers, router, transforms, CCR, MCP, CLI
 - [ ] Write the inventory as `svigrum-parity/inventory.tsv`: feature, Headroom file, Svigrúm module, milestone, parity test, status
 - [ ] List every Headroom setting reachable from those paths, with its default
-- [ ] **(owner)** Decide D1 to D5 and approve the exclusions
+- [x] **(owner)** Decide D1 to D5
+- [ ] **(owner)** Approve the exclusions the inventory proposes
 
-| Decision | Recommendation |
+Decisions, all approved by the project owner:
+
+| Decision | Outcome |
 |---|---|
-| D1. Which version to pin | v0.46.0, and no upgrade before M10 |
-| D2. Native mode (`COPILOT_API_URL`) | Port it in M4 behind `--native`. Do not switch to it implicitly: the spec wants subscription use to be explicit |
-| D3. Durable wrapping | Move to stretch: only the proxy stop is part of the CLI wrapper |
-| D4. HTML | Pass through, matching the reference image |
-| D5. Behaviour on Windows | Follow Headroom's own Windows default (regex detector) and make Magika opt-in there |
+| D1. Pinned version | v0.46.0, with no upgrade before M10 |
+| D2. Native mode (`COPILOT_API_URL`) | Ported in M4, only behind `--native`. With a GitHub login but no provider key, `wrap copilot` stops with an error naming `--subscription` and `--native`, where Headroom switches silently. This is an intended difference |
+| D3. Durable wrapping | After 1.0. In 1.0, `unwrap copilot` only stops the proxy, as in Headroom |
+| D4. HTML | Passes through unchanged, matching the reference image. HTMLExtractor is an approved exclusion |
+| D5. Detection on Windows | Regex detector by default, as in Headroom. Magika is opt-in there |
 
 **Exit gate**
 - Every inventory row has a milestone or an approved exclusion.
@@ -111,8 +114,8 @@ If both ONNX routes fail, M8 leaves 1.0, and prose uses TextCrusher. Everything 
 - [ ] Token resolution order, exchange, caching and refresh during a session
 - [ ] API host selection: advertised plan hosts, enterprise settings, explicit override
 - [ ] `wrap copilot --subscription`, including wire API choice per model and `--model auto`
-- [ ] Native mode, if D2 is approved
-- [ ] `unwrap copilot`
+- [ ] `wrap copilot --native`, and the error for a GitHub login without a provider key (D2)
+- [ ] `unwrap copilot`: stop the proxy (D3)
 
 **Exit gate**
 - A session runs from login to answer against the fake GitHub, with a token refresh in the middle.
@@ -127,7 +130,7 @@ If both ONNX routes fail, M8 leaves 1.0, and prose uses TextCrusher. Everything 
 - [ ] Pipeline with circuit breaker: any failure forwards the original request
 - [ ] CacheAligner (detection only)
 - [ ] Regex content detection, git status and diff detection, and the misroute guards
-- [ ] ContentRouter: strategy choice, routing markers, mixed content, read protection. Plan several sessions
+- [ ] ContentRouter: strategy choice, routing markers, mixed content, read protection, HTML passed through (D4). Plan several sessions
 - [ ] Lossless folds, JSON minifier, and SmartCrusher's lossless path
 
 **Exit gate**
@@ -176,7 +179,7 @@ One compressor per session, each merged only when its corpus is green. Order: hi
 - [ ] Model download and cache: pinned revisions, checksums, corporate proxy, mirror, offline mode
 - [ ] Tokenizer in Java, with token-ID parity
 - [ ] Kompress inference, gates and TextCrusher fallback
-- [ ] Magika detection for Linux and macOS, with the regex detector as fallback
+- [ ] Magika detection: default on Linux and macOS, opt-in on Windows (D5), with the regex detector as fallback
 
 **Exit gate**
 - Token IDs match the reference tokenizer on the whole corpus.
