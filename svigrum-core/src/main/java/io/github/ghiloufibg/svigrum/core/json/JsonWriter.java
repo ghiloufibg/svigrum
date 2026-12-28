@@ -1,0 +1,111 @@
+package io.github.ghiloufibg.svigrum.core.json;
+
+import java.nio.charset.StandardCharsets;
+import java.util.Map;
+
+/**
+ * Writes JSON exactly as Python's {@code json.dumps} does, because compressed output must match the
+ * reference byte for byte.
+ */
+public enum JsonWriter {
+  /** {@code separators=(",", ":"), ensure_ascii=False}. */
+  COMPACT(",", ":", false),
+  /** The defaults of {@code json.dumps}, but with {@code ensure_ascii=False}. */
+  SPACED(", ", ": ", false),
+  /** The defaults of {@code json.dumps}. */
+  ASCII(", ", ": ", true);
+
+  private static final char FIRST_PRINTABLE = ' ';
+  private static final char LAST_ASCII = '~';
+
+  private final String itemSeparator;
+  private final String nameSeparator;
+  private final boolean asciiOnly;
+
+  JsonWriter(final String itemSeparator, final String nameSeparator, final boolean asciiOnly) {
+    this.itemSeparator = itemSeparator;
+    this.nameSeparator = nameSeparator;
+    this.asciiOnly = asciiOnly;
+  }
+
+  public String write(final Json value) {
+    final StringBuilder out = new StringBuilder();
+    append(out, value);
+    return out.toString();
+  }
+
+  public byte[] writeBytes(final Json value) {
+    return write(value).getBytes(StandardCharsets.UTF_8);
+  }
+
+  private void append(final StringBuilder out, final Json value) {
+    switch (value) {
+      case final Json.Obj object -> appendMembers(out, object.members());
+      case final Json.Arr array -> {
+        out.append('[');
+        String separator = "";
+        for (final Json item : array.items()) {
+          out.append(separator);
+          append(out, item);
+          separator = itemSeparator;
+        }
+        out.append(']');
+      }
+      case Json.Str(final String text) -> appendString(out, text);
+      case Json.Num(final String source) -> out.append(source);
+      case Json.Bool(final boolean flag) -> out.append(flag);
+      case Json.Null() -> out.append("null");
+    }
+  }
+
+  private void appendMembers(final StringBuilder out, final Map<String, Json> members) {
+    out.append('{');
+    String separator = "";
+    for (final Map.Entry<String, Json> member : members.entrySet()) {
+      out.append(separator);
+      appendString(out, member.getKey());
+      out.append(nameSeparator);
+      append(out, member.getValue());
+      separator = itemSeparator;
+    }
+    out.append('}');
+  }
+
+  private void appendString(final StringBuilder out, final String text) {
+    out.append('"');
+    for (int i = 0; i < text.length(); i++) {
+      final char c = text.charAt(i);
+      switch (c) {
+        case '"' -> out.append("\\\"");
+        case '\\' -> out.append("\\\\");
+        case '\n' -> out.append("\\n");
+        case '\r' -> out.append("\\r");
+        case '\t' -> out.append("\\t");
+        case '\f' -> out.append("\\f");
+        case '\b' -> out.append("\\b");
+        default -> {
+          if (c < FIRST_PRINTABLE || needsAsciiEscape(c) || isLoneSurrogate(text, i)) {
+            out.append(String.format("\\u%04x", (int) c));
+          } else {
+            out.append(c);
+          }
+        }
+      }
+    }
+    out.append('"');
+  }
+
+  private boolean needsAsciiEscape(final char c) {
+    return asciiOnly && c > LAST_ASCII;
+  }
+
+  // Python cannot encode a lone surrogate as UTF-8; escaping keeps the request valid.
+  private static boolean isLoneSurrogate(final String text, final int index) {
+    final char c = text.charAt(index);
+    if (Character.isHighSurrogate(c)) {
+      return index + 1 == text.length() || !Character.isLowSurrogate(text.charAt(index + 1));
+    }
+    return Character.isLowSurrogate(c)
+        && (index == 0 || !Character.isHighSurrogate(text.charAt(index - 1)));
+  }
+}

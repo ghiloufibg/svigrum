@@ -32,6 +32,8 @@ Found by reading Headroom **v0.46.0** (commit `af9f752c802aa9f249aa5be89e10f3f6b
 | `unwrap copilot` removes a marker-delimited profile block | In v0.46.0 the command only stops the local proxy (`cli/wrap.py`). Durable setup belongs to the install commands | Port the small command. Durable setup comes after 1.0 (D3) |
 | `mcp install` for Copilot CLI is ported | Headroom's `mcp_registry` has no Copilot entry | New feature with no parity reference: specify it ourselves (M9) |
 | HTMLExtractor is ported | It wraps the Python library `trafilatura`, which is only in the `html` extra. The `slim-nonroot` image is built with `proxy,bedrock,redis`, so there HTML should pass through unchanged. Confirm in the image | Passed through (D4). Porting `trafilatura` would be a large project of its own |
+| Copilot CLI sends a `github-copilot/` User-Agent, so its traffic counts as subscription | Copilot CLI 1.0.129 sends `copilot-agent-runtime/1.0.129` in own-key mode, which no Headroom rule matches. The token then decides: an `sk-` key is PAYG, so the aggressive policy applies | The fake agent and request corpus must use the real User-Agent as well as the documented one. Check what subscription mode sends in M4 |
+| - | Headroom labels any unidentified caller of `/v1/responses` as Codex (`x-client: codex`), and the real User-Agent is unidentified | Do not send that header upstream. Look for Codex-only behaviour in the request-level corpus |
 | Seven content types | The router also has tabular, structured config, mixed content and JSON minifier strategies, plus lossless folds that run first | Added to M5 and M7 |
 | - | The model files are large: the preferred int8 Kompress model is 261 MB | Show download progress and never block a request on it (M8) |
 
@@ -63,11 +65,11 @@ Decisions, all approved by the project owner:
 
 ## M1: Native skeleton
 
-- [ ] Maven multi-module build with only the modules M1 to M3 need; add the others when their milestone starts
-- [ ] Formatter, Checkstyle test-name rule, enforcer allow list, `pre-commit` hook running `mvn verify`
-- [ ] `svigrum-core`: configuration (`SVIGRUM_` with `HEADROOM_` fallback), exceptions, logging
+- [x] Maven multi-module build with only the modules M1 to M3 need; add the others when their milestone starts
+- [x] Formatter, Checkstyle test-name rule, enforcer allow list, `pre-commit` hook running `mvn verify`
+- [x] `svigrum-core`: configuration (`SVIGRUM_` with `HEADROOM_` fallback), exceptions, logging
 - [ ] `svigrum --version` as a native executable, built by CI on Windows, macOS and Linux
-- [ ] Spike: HTTP server, virtual threads and streaming HTTPS client in a native image
+- [x] Spike: HTTP server, virtual threads and streaming HTTPS client in a native image
 - [ ] Spike: load ONNX Runtime through FFM in a native Windows executable and run one Kompress inference; if it fails, repeat with JNI
 
 **Exit gate**
@@ -78,9 +80,9 @@ If both ONNX routes fail, M8 leaves 1.0, and prose uses TextCrusher. Everything 
 
 ## M2: Test kit and parity corpus
 
-- [ ] Fake model provider: three wire formats, streaming and not, request recording, scripted and rule-based answers, failure modes
-- [ ] Fake agent: the agent loop, fixture tool outputs, Copilot CLI request shapes
-- [ ] Capture real Copilot CLI traffic in BYOK mode into a gitignored folder, and derive synthetic fixtures from it
+- [x] Fake model provider: three wire formats, streaming and not, request recording, scripted and rule-based answers, failure modes
+- [x] Fake agent: the agent loop, fixture tool outputs, Copilot CLI request shapes
+- [x] Capture real Copilot CLI traffic in BYOK mode into a gitignored folder, and derive synthetic fixtures from it
 - [ ] **(owner)** Corpus generator and parity harness. Headroom's own `tests/parity` recorders and fixtures are a useful starting point
 - [ ] Compressor corpus, recorded with both detector backends
 - [ ] Request-level corpus, recorded through the pinned image for PAYG, OAuth and subscription headers
@@ -95,12 +97,12 @@ If both ONNX routes fail, M8 leaves 1.0, and prose uses TextCrusher. Everything 
 
 - [ ] Wire-format readers and writers that preserve unmodified bytes exactly
 - [ ] Routes for chat completions, responses, messages and model listing; health and stats
-- [ ] Streaming passthrough: backpressure, client disconnect, upstream failure, compressed bodies
-- [ ] Auth-mode classification and header handling
-- [ ] Corporate network: HTTP proxies, CA bundle, OS certificate store, strict TLS, loopback-only default
-- [ ] `proxy`, and `wrap copilot` in BYOK mode: child process, signals, exit code, port in use
-- [ ] `doctor`
-- [ ] Smoke test with the real Copilot CLI, in its own CI job
+- [x] Streaming passthrough: backpressure, client disconnect, upstream failure, compressed bodies
+- [x] Auth-mode classification and header handling
+- [x] Corporate network: HTTP proxies, CA bundle, OS certificate store, strict TLS, loopback-only default
+- [x] `proxy`, and `wrap copilot` in BYOK mode: child process, signals, exit code, port in use
+- [x] `doctor`
+- [x] Smoke test with the real Copilot CLI, in its own CI job
 
 **Exit gate**
 - Forwarded bodies are byte-identical to what the agent sent, and responses to what the provider sent.

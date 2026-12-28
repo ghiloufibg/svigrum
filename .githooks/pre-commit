@@ -1,0 +1,4 @@
+#!/bin/sh
+# Blocks the commit when the build or a test fails.
+[ -f pom.xml ] || exit 0
+exec mvn -q -B verify

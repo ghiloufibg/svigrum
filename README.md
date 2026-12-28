@@ -2,7 +2,41 @@
 
 A local proxy that compresses what GitHub Copilot CLI sends to its model provider. It is a Java port of [Headroom](https://github.com/headroomlabs-ai/headroom), built as a single native executable, with no telemetry.
 
-**Status: in development.** See `MILESTONES.md` for what works today.
+**Status: in development.** Today Svigrúm is a transparent proxy: it forwards requests unchanged and does **not** compress anything yet. `MILESTONES.md` tracks the rest.
+
+## Use
+
+```bash
+export ANTHROPIC_API_KEY=...
+svigrum wrap copilot -- --model claude-sonnet-4-5
+
+export OPENAI_API_KEY=...
+svigrum wrap copilot --provider-type openai -- --model gpt-4o
+
+svigrum doctor --network   # checks the installation, keys, certificates and connections
+```
+
+`svigrum proxy` runs the proxy on its own. It listens on `127.0.0.1:8787`.
+
+| Setting | Purpose |
+|---|---|
+| `SVIGRUM_PORT`, `SVIGRUM_HOST` | Listening address |
+| `OPENAI_TARGET_API_URL`, `ANTHROPIC_TARGET_API_URL` | Upstreams |
+| `HTTPS_PROXY`, `HTTP_PROXY`, `NO_PROXY` | Corporate proxy (`http://` proxies only) |
+| `SVIGRUM_CA_BUNDLE` | PEM file with extra trusted certificates |
+| `SVIGRUM_TLS_STRICT=0` | Turns certificate checks off; for diagnosis only |
+| `SVIGRUM_DEBUG=1` | Logs request sizes and routing, never contents |
+
+Each `SVIGRUM_` variable also works with Headroom's `HEADROOM_` prefix, and can be set without a prefix in `~/.svigrum/config.properties`.
+
+## Build
+
+```bash
+mvn verify                      # Java 25
+mvn -Pnative package            # GraalVM for JDK 25; writes svigrum-cli/target/svigrum
+mvn verify -Dsvigrum.agent.folder=<folder containing copilot>   # adds tests with the real CLI
+git config core.hooksPath .githooks
+```
 
 ## Reference version
 
@@ -21,6 +55,8 @@ A local proxy that compresses what GitHub Copilot CLI sends to its model provide
 | Difference | Reason |
 |---|---|
 | `wrap copilot` never switches to a GitHub login by itself | Subscription use must be explicit |
+| WebSocket connections are refused; Copilot CLI uses plain HTTP by default | Not needed so far |
+| Requests from web pages are refused | A page could otherwise use the local proxy |
 | HTML passes through unchanged | Headroom's reference image does not include its HTML extractor either |
 | No telemetry, update check or usage polling | Only the provider, GitHub sign-in and model downloads are contacted |
 

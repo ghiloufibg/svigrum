@@ -1,0 +1,107 @@
+package io.github.ghiloufibg.svigrum.e2e;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import io.github.ghiloufibg.svigrum.core.json.Json;
+import io.github.ghiloufibg.svigrum.core.json.JsonWriter;
+import io.github.ghiloufibg.svigrum.testkit.FakeProvider;
+import io.github.ghiloufibg.svigrum.testkit.RecordedRequest;
+import io.github.ghiloufibg.svigrum.testkit.Reply;
+import java.io.File;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.TimeUnit;
+import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
+import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+
+/**
+ * Runs the real Copilot CLI, found in the folder named by {@code svigrum.agent.folder}. With {@code
+ * svigrum.captures} set, the requests are also saved there.
+ */
+@EnabledIfSystemProperty(named = "svigrum.agent.folder", matches = ".+")
+class RealCliSmokeTest {
+  private static final String COMMAND = "echo smoke > made.txt";
+
+  @TempDir private Path folder;
+
+  @ParameterizedTest
+  @CsvSource({
+    "anthropic, , claude-sonnet-4-5",
+    "openai, completions, gpt-4o",
+    "openai, responses, gpt-5"
+  })
+  void the_real_cli_completes_a_task(
+      final String provider, final String wireApi, final String model) throws Exception {
+    try (FakeProvider upstream = FakeProvider.start()) {
+      upstream.rule(RealCliSmokeTest::answer);
+      final Process process = start(upstream.url(), provider, wireApi, model);
+      final String output = new String(process.getInputStream().readAllBytes());
+      assertThat(process.waitFor(2, TimeUnit.MINUTES)).isTrue();
+      capture(upstream.requests(), provider + "-" + wireApi);
+      assertThat(output).contains("All done");
+      assertThat(process.exitValue()).isZero();
+      assertThat(folder.resolve("made.txt")).hasContent("smoke");
+      assertThat(upstream.requests()).hasSizeGreaterThanOrEqualTo(2);
+    }
+  }
+
+  private static Reply answer(final RecordedRequest request) {
+    final String body = new String(request.body());
+    if (body.contains(COMMAND)) {
+      return Reply.text("All done");
+    }
+    final Json.Obj arguments =
+        Json.object("command", Json.of(COMMAND), "description", Json.of("Create a file"));
+    return Reply.call("call_1", "bash", JsonWriter.COMPACT.write(arguments));
+  }
+
+  private Process start(
+      final String upstream, final String provider, final String wireApi, final String model)
+      throws IOException {
+    final List<String> arguments =
+        new ArrayList<>(List.of("wrap", "copilot", "--port", "0", "--provider-type", provider));
+    if (wireApi != null) {
+      arguments.addAll(List.of("--wire-api", wireApi));
+    }
+    arguments.addAll(List.of("--openai-api-url", upstream, "--anthropic-api-url", upstream));
+    arguments.addAll(
+        List.of("--", "--model", model, "--allow-all-tools", "-p", "Create the file made.txt"));
+    final ProcessBuilder builder =
+        new ProcessBuilder(RunningProxy.command(arguments.toArray(String[]::new)))
+            .directory(folder.toFile())
+            .redirectInput(ProcessBuilder.Redirect.from(new File("/dev/null")))
+            .redirectErrorStream(true);
+    builder
+        .environment()
+        .merge(
+            "PATH",
+            System.getProperty("svigrum.agent.folder"),
+            (path, agent) -> agent + File.pathSeparator + path);
+    builder.environment().put("COPILOT_OFFLINE", "true");
+    builder.environment().put("COPILOT_PROVIDER_API_KEY", "sk-smoke-test");
+    builder.environment().put("HOME", folder.toString());
+    builder.environment().put("SVIGRUM_HOME", folder.resolve(".svigrum").toString());
+    return builder.start();
+  }
+
+  private static void capture(final List<RecordedRequest> requests, final String name)
+      throws IOException {
+    final String target = System.getProperty("svigrum.captures", "");
+    if (target.isBlank()) {
+      return;
+    }
+    final Path directory = Files.createDirectories(Path.of(target, name));
+    for (int i = 0; i < requests.size(); i++) {
+      final RecordedRequest request = requests.get(i);
+      Files.write(directory.resolve(i + ".json"), request.body());
+      Files.writeString(
+          directory.resolve(i + ".txt"),
+          request.method() + " " + request.path() + "\n" + request.headers().entrySet());
+    }
+  }
+}
