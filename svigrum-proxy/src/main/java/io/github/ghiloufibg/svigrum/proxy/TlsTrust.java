@@ -50,6 +50,11 @@ public final class TlsTrust {
         .orElse(true);
   }
 
+  /** Whether the operating system's certificates can be read. */
+  public static boolean hasSystemCertificates() {
+    return systemStore().isPresent();
+  }
+
   private static TrustManager trustManager(final Settings settings)
       throws GeneralSecurityException {
     if (!isStrict(settings)) {
@@ -90,7 +95,11 @@ public final class TlsTrust {
       return Files.isReadable(LINUX_BUNDLE)
           ? Optional.of(readBundle(LINUX_BUNDLE))
           : Optional.empty();
-    } catch (final GeneralSecurityException | IOException | SvigrumConfigException e) {
+    } catch (final GeneralSecurityException
+        | IOException
+        | SvigrumConfigException
+        | UnsatisfiedLinkError e) {
+      // Native executables on macOS lack the Keychain's native code.
       LOG.log(System.Logger.Level.DEBUG, "Operating system certificates are unavailable", e);
       return Optional.empty();
     }

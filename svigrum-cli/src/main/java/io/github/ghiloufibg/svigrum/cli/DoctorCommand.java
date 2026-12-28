@@ -45,7 +45,10 @@ final class DoctorCommand implements Callable<Integer> {
         () -> {
           TlsTrust.context(settings);
           return TlsTrust.isStrict(settings)
-              ? "built-in, system"
+              ? "built-in"
+                  + (TlsTrust.hasSystemCertificates()
+                      ? ", system"
+                      : " (system certificates unavailable; use SVIGRUM_CA_BUNDLE)")
                   + settings.get("CA_BUNDLE").map(path -> " and " + path).orElse("")
               : "VERIFICATION DISABLED";
         });

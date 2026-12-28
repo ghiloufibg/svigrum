@@ -10,6 +10,7 @@
   <modules>
     <module>svigrum-core</module>
     <module>svigrum-policy</module>
+    <module>svigrum-kompress</module>
     <module>svigrum-testkit</module>
     <module>svigrum-proxy</module>
     <module>svigrum-copilot</module>
@@ -38,6 +39,11 @@
       <dependency>
         <groupId>${project.groupId}</groupId>
         <artifactId>svigrum-policy</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>${project.groupId}</groupId>
+        <artifactId>svigrum-kompress</artifactId>
         <version>${project.version}</version>
       </dependency>
       <dependency>

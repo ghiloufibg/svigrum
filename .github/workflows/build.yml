@@ -15,8 +15,8 @@ jobs:
         os: [ubuntu-latest, windows-latest, macos-latest]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: 25
@@ -30,7 +30,7 @@ jobs:
         os: [ubuntu-latest, windows-latest, macos-latest]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: graalvm/setup-graalvm@v1
         with:
           distribution: graalvm-community
@@ -42,10 +42,26 @@ jobs:
         shell: bash
         run: |
           executable="$PWD/svigrum-cli/target/svigrum"
-          if [ "$RUNNER_OS" = Windows ]; then executable="$(cygpath -m "$executable").exe"; fi
+          if [ "$RUNNER_OS" = Windows ]; then executable="$(cygpath -m "$PWD")/svigrum-cli/target/svigrum.exe"; fi
           "$executable" --version
           mvn -B install -pl svigrum-e2e "-Dsvigrum.executable=$executable"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - name: Check ONNX Runtime in a native executable
+        shell: bash
+        env:
+          ORT_DISABLE_TELEMETRY: 1
+        run: |
+          pip install --quiet onnxruntime==1.32.0 magika==1.0.3
+          { read -r library; read -r model; } < <(python .github/onnx-files.py | tr -d '\r')
+          mvn -B install -pl svigrum-kompress "-Dsvigrum.onnx.library=$library" "-Dsvigrum.magika.model=$model"
+          separator=":"; suffix=""; tool=native-image
+          if [ "$RUNNER_OS" = Windows ]; then separator=";"; suffix=.exe; tool=native-image.cmd; fi
+          path="svigrum-kompress/target/test-classes${separator}svigrum-kompress/target/classes${separator}svigrum-core/target/classes"
+          "$tool" --no-fallback --enable-native-access=ALL-UNNAMED -cp "$path" io.github.ghiloufibg.svigrum.kompress.OnnxProbe onnx-probe
+          "./onnx-probe$suffix" "$library" "$model"
+      - uses: actions/upload-artifact@v7
         with:
           name: svigrum-${{ matrix.os }}
           path: |
@@ -55,13 +71,13 @@ jobs:
   real-cli:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: 25
           cache: maven
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
       - run: npm install --prefix "$RUNNER_TEMP/agent" @github/copilot
