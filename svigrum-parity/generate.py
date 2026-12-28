@@ -313,6 +313,20 @@ def route(rng):
     }
 
 
+def tokens(rng):
+    import tiktoken
+
+    signs = ["é", "漢字", "A漢b", "ǅ", "\u0301", "e\u0301", "'s", "'LL", "'re", "'x", " ", "  ", "\n", "\r\n", "\t", "\u00a0", "\u3000", "/", "//\n", "12345", "٣٤", "Ⅷ", "½", "🎉", "👩‍💻", "ʰ", "HTMLParser", "camelCase", "Ünit", "ÀB", "\u001c", "\u0085", "\u200b", "==", "x" * 300, "=" * 200, "aB" * 90, "漢" * 150]
+    text = "".join(rng.choice(signs) for _ in range(rng.randint(1, 30)))
+    if rng.random() < 0.5:
+        text = rng.choice([corpus_logs.log, corpus_search.search, corpus_search.diff, corpus_texts.text])(rng) + text
+    return {"input": text}, {
+        "counts": [
+            len(tiktoken.get_encoding(name).encode_ordinary(text)) for name in ("cl100k_base", "o200k_base")
+        ]
+    }
+
+
 def tools(rng):
     from headroom.proxy.tool_schema_compaction import compact_tools
 
@@ -366,6 +380,7 @@ GENERATORS = {
     "search": search,
     "table": table,
     "text": text,
+    "tokens": tokens,
     "tools": tools,
     "volatile": volatile,
 }

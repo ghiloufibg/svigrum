@@ -73,8 +73,14 @@ public enum JsonWriter {
 
   private void appendString(final StringBuilder out, final String text) {
     out.append('"');
+    int copied = 0;
     for (int i = 0; i < text.length(); i++) {
       final char c = text.charAt(i);
+      if (isPlain(c) || (c > LAST_ASCII && !needsAsciiEscape(c) && !isLoneSurrogate(text, i))) {
+        continue;
+      }
+      out.append(text, copied, i);
+      copied = i + 1;
       switch (c) {
         case '"' -> out.append("\\\"");
         case '\\' -> out.append("\\\\");
@@ -83,16 +89,14 @@ public enum JsonWriter {
         case '\t' -> out.append("\\t");
         case '\f' -> out.append("\\f");
         case '\b' -> out.append("\\b");
-        default -> {
-          if (c < FIRST_PRINTABLE || needsAsciiEscape(c) || isLoneSurrogate(text, i)) {
-            out.append(String.format("\\u%04x", (int) c));
-          } else {
-            out.append(c);
-          }
-        }
+        default -> out.append(String.format("\\u%04x", (int) c));
       }
     }
-    out.append('"');
+    out.append(text, copied, text.length()).append('"');
+  }
+
+  private static boolean isPlain(final char c) {
+    return c >= FIRST_PRINTABLE && c <= LAST_ASCII && c != '"' && c != '\\';
   }
 
   private boolean needsAsciiEscape(final char c) {

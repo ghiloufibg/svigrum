@@ -5,6 +5,7 @@ package io.github.ghiloufibg.svigrum.transforms;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -79,18 +80,34 @@ final class RepeatedPassages {
   private record Match(int length, int passage, long shift) {}
 
   static Result replace(final List<Passage> passages) {
+    final List<List<Line>> all =
+        passages.stream()
+            .map(passage -> PythonText.lines(passage.text()).stream().map(Line::of).toList())
+            .toList();
+    // Lines that only old passages have need no place in the index.
+    final Set<String> wanted = new HashSet<>();
+    for (int i = 0; i < all.size(); i++) {
+      if (!passages.get(i).isFixed()) {
+        all.get(i).forEach(line -> wanted.add(line.key()));
+      }
+    }
     final Map<String, List<Place>> index = new HashMap<>();
     final List<List<Line>> shown = new ArrayList<>();
     final List<String> texts = new ArrayList<>();
     int replaced = 0;
     for (final Passage passage : passages) {
-      final List<Line> lines = PythonText.lines(passage.text()).stream().map(Line::of).toList();
+      final List<Line> lines = all.get(shown.size());
+      if (passage.isFixed()) {
+        addTo(index, shown.size(), lines, wanted);
+        shown.add(lines);
+        texts.add(passage.text());
+        continue;
+      }
       final List<Line> kept = new ArrayList<>();
       final List<String> out = new ArrayList<>();
       int i = 0;
       while (i < lines.size()) {
-        final Match match =
-            passage.isFixed() ? new Match(0, 0, 0) : longestMatch(lines, i, index, shown);
+        final Match match = longestMatch(lines, i, index, shown);
         final String reference =
             match.length() < MIN_LINES
                 ? null
@@ -110,7 +127,7 @@ final class RepeatedPassages {
           replaced++;
         }
       }
-      addTo(index, shown.size(), kept);
+      addTo(index, shown.size(), kept, wanted);
       shown.add(kept);
       texts.add(String.join("\n", out));
     }
@@ -118,10 +135,13 @@ final class RepeatedPassages {
   }
 
   private static void addTo(
-      final Map<String, List<Place>> index, final int passage, final List<Line> lines) {
+      final Map<String, List<Place>> index,
+      final int passage,
+      final List<Line> lines,
+      final Set<String> wanted) {
     for (int i = 0; i < lines.size(); i++) {
       final Line line = lines.get(i);
-      if (line != null && !line.isTrivial()) {
+      if (line != null && wanted.contains(line.key()) && !line.isTrivial()) {
         final List<Place> places = index.computeIfAbsent(line.key(), key -> new ArrayList<>());
         if (places.size() < MAX_CANDIDATES) {
           places.add(new Place(passage, i));

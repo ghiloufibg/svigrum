@@ -111,6 +111,20 @@ class TransformParityTest {
   }
 
   @Test
+  void tokens_are_counted_like_the_reference_does() throws IOException {
+    assertThat(
+            Corpus.differences(
+                "tokens",
+                in ->
+                    Json.object(
+                        "counts",
+                        list(
+                            List.of("gpt-4", "gpt-5"),
+                            model -> Json.of(ModelTokens.of(model).count(in.text("input")))))))
+        .isEmpty();
+  }
+
+  @Test
   void tools_are_compacted_like_the_reference_does() throws IOException {
     assertThat(
             Corpus.differences(

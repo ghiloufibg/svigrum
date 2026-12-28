@@ -104,11 +104,14 @@ Apache 2.0, as Headroom. See `LICENSE` and `NOTICE`. A ported file starts with:
 
 ## Measurements
 
-Transparent proxy, native Linux x64 executable, on a shared 4-core cloud machine. Not measured again since compression was added.
+Native Linux x64 executable, on a shared 4-core cloud machine with a local upstream. The sessions are synthetic: 20 with 30 requests each, whose tool outputs of 80 to 20,000 characters are logs, search results, diffs and JSON. Real traffic was not measured. The first 60 requests count as warm-up.
 
 | Measure | Result |
 |---|---|
-| Start until the port answers | 8 ms (median of 11) |
-| Added latency for a 200 kB request, with a local upstream | 1.4 ms at the median, 3.0 ms at the 99th percentile |
-| Resident memory after 600 requests | 79 MB |
-| Executable size | 36 MB |
+| Start until the port answers | 9 ms (median of 11) |
+| Added latency with compression, 108 kB per request on average | 3.8 ms at the median, 26 ms at the 99th percentile |
+| The same with only large outputs, 227 kB per request | 9.5 ms at the median, 37 ms at the 99th percentile |
+| Memory, at its highest during these sessions | 96 MB, or 101 MB with only large outputs |
+| Executable size | 46 MB |
+
+These figures say how fast it is, not how much it saves: savings depend on what the agent does.

@@ -95,8 +95,8 @@ If both ONNX routes fail, M8 leaves 1.0, and prose uses TextCrusher. Everything 
 
 ## M3: Transparent proxy (first usable release)
 
-- [ ] Wire-format readers and writers that preserve unmodified bytes exactly
-- [ ] Routes for chat completions, responses, messages and model listing; health and stats
+- [x] Wire-format readers and writers that preserve unmodified bytes exactly
+- [x] Routes for chat completions, responses, messages and model listing; health and stats
 - [x] Streaming passthrough: backpressure, client disconnect, upstream failure, compressed bodies
 - [x] Auth-mode classification and header handling
 - [x] Corporate network: HTTP proxies, CA bundle, OS certificate store, strict TLS, loopback-only default

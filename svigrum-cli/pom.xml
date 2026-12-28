@@ -83,6 +83,7 @@
               <mainClass>io.github.ghiloufibg.svigrum.cli.Main</mainClass>
               <buildArgs>
                 <buildArg>--no-fallback</buildArg>
+                <buildArg>-O3</buildArg>
                 <buildArg>--enable-url-protocols=https</buildArg>
                 <buildArg>--enable-native-access=ALL-UNNAMED</buildArg>
                 <buildArg>-H:+ReportExceptionStackTraces</buildArg>

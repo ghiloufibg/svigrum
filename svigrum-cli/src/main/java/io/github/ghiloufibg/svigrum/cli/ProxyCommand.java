@@ -30,7 +30,13 @@ final class ProxyCommand implements Callable<Integer> {
     final ProxyConfig config = host == null ? configured : configured.withHost(host);
     final SubscriptionAuth auth = SubscriptionAuth.fromSettings(parent.settings());
     final ProxyServer proxy = ProxyServer.start(config, parent.settings(), Optional.of(auth));
-    Runtime.getRuntime().addShutdownHook(new Thread(proxy::close));
+    try {
+      Runtime.getRuntime().addShutdownHook(new Thread(proxy::close));
+    } catch (final IllegalStateException e) {
+      // It was stopped while it started.
+      proxy.close();
+      return 0;
+    }
     System.out.println("Svigrum is listening on http://" + config.host() + ":" + proxy.port());
     System.out.println("  OpenAI requests go to    " + config.openAiUrl());
     System.out.println("  Anthropic requests go to " + config.anthropicUrl());

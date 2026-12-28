@@ -17,6 +17,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Supplier;
 import javax.net.ssl.SSLContext;
 import javax.net.ssl.SSLEngine;
 import javax.net.ssl.TrustManager;
@@ -64,22 +65,41 @@ public final class TlsTrust {
               + " traffic, credentials included");
       return new UnverifiedTrust();
     }
-    final List<X509ExtendedTrustManager> trusted = new ArrayList<>();
-    trusted.add(managerFor(null));
-    systemStore().ifPresent(store -> addQuietly(trusted, store));
+    final List<Supplier<Optional<X509ExtendedTrustManager>>> trusted = new ArrayList<>();
+    final Optional<X509ExtendedTrustManager> builtIn = Optional.of(managerFor(null));
+    trusted.add(() -> builtIn);
     final Optional<String> bundle = settings.get("CA_BUNDLE");
     if (bundle.isPresent()) {
-      trusted.add(managerFor(readBundle(Path.of(bundle.get()))));
+      final Optional<X509ExtendedTrustManager> own =
+          Optional.of(managerFor(readBundle(Path.of(bundle.get()))));
+      trusted.add(() -> own);
     }
+    trusted.add(new SystemTrust());
     return new AnyOfTrust(List.copyOf(trusted));
   }
 
-  private static void addQuietly(
-      final List<X509ExtendedTrustManager> trusted, final KeyStore store) {
-    try {
-      trusted.add(managerFor(store));
-    } catch (final GeneralSecurityException e) {
-      LOG.log(System.Logger.Level.DEBUG, "Operating system certificates are unusable", e);
+  /**
+   * The operating system's certificates. Reading them takes most of the start-up time, so this
+   * waits until a server is not trusted without them.
+   */
+  private static final class SystemTrust implements Supplier<Optional<X509ExtendedTrustManager>> {
+    private Optional<X509ExtendedTrustManager> manager;
+
+    @Override
+    public synchronized Optional<X509ExtendedTrustManager> get() {
+      if (manager == null) {
+        manager = systemStore().flatMap(SystemTrust::managerOrNone);
+      }
+      return manager;
+    }
+
+    private static Optional<X509ExtendedTrustManager> managerOrNone(final KeyStore store) {
+      try {
+        return Optional.of(managerFor(store));
+      } catch (final GeneralSecurityException e) {
+        LOG.log(System.Logger.Level.DEBUG, "Operating system certificates are unusable", e);
+        return Optional.empty();
+      }
     }
   }
 
@@ -149,17 +169,21 @@ public final class TlsTrust {
   }
 
   private static final class AnyOfTrust extends X509ExtendedTrustManager {
-    private final List<X509ExtendedTrustManager> managers;
+    private final List<Supplier<Optional<X509ExtendedTrustManager>>> managers;
 
-    private AnyOfTrust(final List<X509ExtendedTrustManager> managers) {
+    private AnyOfTrust(final List<Supplier<Optional<X509ExtendedTrustManager>>> managers) {
       this.managers = managers;
     }
 
     private void any(final Check check) throws CertificateException {
       CertificateException failure = new CertificateException("No trusted certificates");
-      for (final X509ExtendedTrustManager manager : managers) {
+      for (final Supplier<Optional<X509ExtendedTrustManager>> source : managers) {
+        final Optional<X509ExtendedTrustManager> manager = source.get();
+        if (manager.isEmpty()) {
+          continue;
+        }
         try {
-          check.on(manager);
+          check.on(manager.get());
           return;
         } catch (final CertificateException e) {
           failure = e;
@@ -211,6 +235,7 @@ public final class TlsTrust {
     @Override
     public X509Certificate[] getAcceptedIssuers() {
       return managers.stream()
+          .flatMap(source -> source.get().stream())
           .flatMap(manager -> List.of(manager.getAcceptedIssuers()).stream())
           .toArray(X509Certificate[]::new);
     }

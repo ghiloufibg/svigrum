@@ -6,8 +6,8 @@ import io.github.ghiloufibg.svigrum.ccr.RetrievalTool;
 import io.github.ghiloufibg.svigrum.ccr.StoreFile;
 import io.github.ghiloufibg.svigrum.core.ApiFormat;
 import io.github.ghiloufibg.svigrum.core.json.Json;
+import io.github.ghiloufibg.svigrum.core.json.JsonDocument;
 import io.github.ghiloufibg.svigrum.core.json.JsonReader;
-import io.github.ghiloufibg.svigrum.core.json.JsonWriter;
 import io.github.ghiloufibg.svigrum.policy.AuthMode;
 import io.github.ghiloufibg.svigrum.policy.CompressionPolicy;
 import io.github.ghiloufibg.svigrum.transforms.ProseCompressor;
@@ -68,7 +68,8 @@ final class Compression implements AutoCloseable {
       return Optional.empty();
     }
     try {
-      final Json.Obj request = JsonReader.readObject(body);
+      final JsonDocument document = JsonReader.readWithSource(body);
+      final Json.Obj request = document.root();
       if (CompressionPolicy.forMode(mode).cacheAlignerEnabled()) {
         warnAboutPrompt(format, request);
       }
@@ -84,9 +85,7 @@ final class Compression implements AutoCloseable {
           new Prepared(
               format,
               result.request(),
-              result.request().equals(request)
-                  ? body
-                  : JsonWriter.COMPACT.writeBytes(result.request()),
+              result.request().equals(request) ? body : document.write(result.request()),
               hasTool));
     } catch (final RuntimeException e) {
       // The message may quote the request.

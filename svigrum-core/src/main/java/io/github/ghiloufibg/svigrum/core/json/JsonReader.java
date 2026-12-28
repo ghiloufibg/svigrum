@@ -7,6 +7,7 @@ import com.fasterxml.jackson.core.StreamReadConstraints;
 import io.github.ghiloufibg.svigrum.core.SvigrumWireFormatException;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -60,6 +61,55 @@ public final class JsonReader {
       return object;
     }
     throw new SvigrumWireFormatException("Expected a JSON object");
+  }
+
+  /**
+   * Reads an object and remembers where its members are, and the items of those that are arrays.
+   */
+  public static JsonDocument readWithSource(final byte[] source) {
+    final Map<String, Json> members = new LinkedHashMap<>();
+    final Map<String, JsonDocument.Span> spans = new HashMap<>();
+    try (JsonParser parser = FACTORY.createParser(source)) {
+      if (parser.nextToken() != JsonToken.START_OBJECT) {
+        throw new SvigrumWireFormatException("Expected a JSON object");
+      }
+      while (parser.nextToken() == JsonToken.FIELD_NAME) {
+        final String name = parser.currentName();
+        final JsonToken token = parser.nextToken();
+        final int start = (int) parser.currentTokenLocation().getByteOffset();
+        final List<JsonDocument.Span> items = new ArrayList<>();
+        members.put(
+            name,
+            token == JsonToken.START_ARRAY ? readItems(parser, items) : readValue(parser, token));
+        // Other encodings than UTF-8 have no byte offsets.
+        if (start > 0) {
+          spans.put(name, new JsonDocument.Span(start, offset(parser), items));
+        }
+      }
+      if (parser.nextToken() != null) {
+        throw new SvigrumWireFormatException("Unexpected content after the JSON document");
+      }
+    } catch (final IOException e) {
+      throw invalid(e);
+    }
+    return new JsonDocument(source, new Json.Obj(members), spans);
+  }
+
+  private static int offset(final JsonParser parser) {
+    return (int) parser.currentLocation().getByteOffset();
+  }
+
+  private static Json readItems(final JsonParser parser, final List<JsonDocument.Span> spans)
+      throws IOException {
+    final List<Json> items = new ArrayList<>();
+    for (JsonToken token = parser.nextToken();
+        token != JsonToken.END_ARRAY;
+        token = parser.nextToken()) {
+      final int start = (int) parser.currentTokenLocation().getByteOffset();
+      items.add(readValue(parser, token));
+      spans.add(new JsonDocument.Span(start, offset(parser), List.of()));
+    }
+    return new Json.Arr(items);
   }
 
   /** Whether an object somewhere in a valid document has the same name twice. */

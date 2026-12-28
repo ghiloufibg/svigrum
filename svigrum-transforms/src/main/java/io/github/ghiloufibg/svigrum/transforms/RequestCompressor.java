@@ -85,6 +85,8 @@ public final class RequestCompressor implements AutoCloseable {
       final ProseCompressor prose,
       final Originals originals) {
     this(mode, limits, routers(mode, prose), originals, System::nanoTime);
+    // So that the first request need not wait for the vocabulary.
+    threads.execute(() -> ModelTokens.of(""));
   }
 
   RequestCompressor(
@@ -151,7 +153,7 @@ public final class RequestCompressor implements AutoCloseable {
       return new Result(request, 0, 0, Map.of(), false);
     }
     final String model = request.text("model");
-    final TokenCounter tokens = ModelTokens.of(model == null ? "" : model);
+    final TokenCounter tokens = new RememberedCounts(ModelTokens.of(model == null ? "" : model));
     final boolean canRetrieve = retrieval.isPresent();
     final List<String> hashes = SentMessages.hashes(format + " " + canRetrieve, messages);
     final List<SentMessages.Sent> known =
