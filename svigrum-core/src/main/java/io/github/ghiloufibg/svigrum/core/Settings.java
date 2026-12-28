@@ -5,9 +5,11 @@ import java.io.Reader;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Properties;
+import java.util.Set;
 
 /**
  * Looks settings up in the environment, first as {@code SVIGRUM_X}, then as {@code HEADROOM_X}, and
@@ -75,6 +77,15 @@ public final class Settings {
     } catch (final NumberFormatException e) {
       throw new SvigrumConfigException(name + " must be a whole number, not '" + value.get() + "'");
     }
+  }
+
+  /** Whether a switch is on: {@code 1}, {@code true}, {@code yes} or {@code on}. */
+  public boolean isOn(final String name) {
+    return get(name)
+        .map(
+            value ->
+                Set.of("1", "true", "yes", "on").contains(value.strip().toLowerCase(Locale.ROOT)))
+        .orElse(false);
   }
 
   /** Svigrúm's own directory, the only place outside the CLI's configuration it writes to. */

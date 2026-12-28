@@ -1,0 +1,168 @@
+// Ported from Headroom 0.46.0: headroom/transforms/read_lifecycle.py
+// Copyright 2025 Headroom Contributors. Licensed under the Apache License, Version 2.0.
+package io.github.ghiloufibg.svigrum.transforms;
+
+import io.github.ghiloufibg.svigrum.core.json.Json;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.regex.MatchResult;
+import java.util.regex.Pattern;
+
+/** Replaces what a tool read from a file that was changed later. */
+final class StaleReads {
+  private static final int MIN_BYTES = 512;
+  private static final Set<String> READS = Set.of("read", "read_file", "view");
+  private static final Set<String> CHANGES = Set.of("edit", "write", "create", "apply_patch");
+  private static final Pattern PATCHED_FILE =
+      Pattern.compile("^\\*\\*\\* (?:Update|Add|Delete) File: (.+?)\\s*$", Pattern.MULTILINE);
+
+  private record Read(int message, String path) {}
+
+  private record Change(int message, String path) {
+    boolean isLaterChangeOf(final Read read) {
+      // Patches name files relative to the working directory.
+      return message > read.message()
+          && (path.equals(read.path()) || read.path().replace('\\', '/').endsWith("/" + path));
+    }
+  }
+
+  private final Map<String, Read> reads = new HashMap<>();
+  private final List<Change> changes = new ArrayList<>();
+  private final Map<String, String> originals = new HashMap<>();
+  private final boolean withMarkers;
+  private int count;
+
+  private StaleReads(final boolean withMarkers) {
+    this.withMarkers = withMarkers;
+  }
+
+  /** Replaces the reads from {@code start} on. Those before it were already sent. */
+  static Rewritten replace(final List<Json> messages, final int start, final boolean withMarkers) {
+    final StaleReads run = new StaleReads(withMarkers);
+    for (int i = 0; i < messages.size(); i++) {
+      run.collect(messages.get(i), i);
+    }
+    final List<Json> rewritten = new ArrayList<>(messages);
+    for (int i = start; i < messages.size() && !run.changes.isEmpty(); i++) {
+      rewritten.set(i, run.replaceIn(messages.get(i)));
+    }
+    return new Rewritten(
+        List.copyOf(rewritten),
+        Map.copyOf(run.originals),
+        run.count == 0 ? Map.of() : Map.of("stale_read", run.count));
+  }
+
+  private void collect(final Json entry, final int index) {
+    if (!(entry instanceof final Json.Obj message)) {
+      return;
+    }
+    final String type = message.text("type");
+    if ("function_call".equals(type)) {
+      call(message.text("call_id"), message.text("name"), message.get("arguments"), index);
+    } else if ("custom_tool_call".equals(type)) {
+      call(message.text("call_id"), message.text("name"), message.get("input"), index);
+    }
+    for (final Json item : message.list("tool_calls")) {
+      if (item instanceof final Json.Obj call
+          && call.get("function") instanceof final Json.Obj function) {
+        call(call.text("id"), function.text("name"), function.get("arguments"), index);
+      }
+    }
+    for (final Json item : message.list("content")) {
+      if (item instanceof final Json.Obj block && "tool_use".equals(block.text("type"))) {
+        call(block.text("id"), block.text("name"), block.get("input"), index);
+      }
+    }
+  }
+
+  private void call(final String id, final String name, final Json arguments, final int index) {
+    if (id == null || name == null) {
+      return;
+    }
+    final String tool = name.toLowerCase(Locale.ROOT);
+    if (arguments instanceof Json.Str(final String text) && text.contains("*** Begin Patch")) {
+      // In JSON arguments, the line ends of the patch are escaped.
+      final String patch =
+          PythonJson.parse(text).orElse(Json.NULL) instanceof final Json.Obj named
+                  && named.text("input") != null
+              ? named.text("input")
+              : text;
+      PATCHED_FILE
+          .matcher(patch)
+          .results()
+          .map((final MatchResult match) -> new Change(index, match.group(1)))
+          .forEach(changes::add);
+      return;
+    }
+    final Json parsed =
+        arguments instanceof Json.Str(final String text)
+            ? PythonJson.parse(text).orElse(Json.NULL)
+            : arguments;
+    if (!(parsed instanceof final Json.Obj named)) {
+      return;
+    }
+    final String path =
+        named.text("file_path") == null ? named.text("path") : named.text("file_path");
+    if (path == null || path.isEmpty()) {
+      return;
+    }
+    if (READS.contains(tool)) {
+      reads.put(id, new Read(index, path));
+    } else if (CHANGES.contains(tool)) {
+      changes.add(new Change(index, path));
+    }
+  }
+
+  private Json replaceIn(final Json entry) {
+    if (!(entry instanceof final Json.Obj message)) {
+      return entry;
+    }
+    if (ItemRouter.isOutput(message)) {
+      return replaceIn(message, message.text("call_id"), "output");
+    }
+    if ("tool".equals(message.text("role"))) {
+      return replaceIn(message, message.text("tool_call_id"), "content");
+    }
+    final List<Json> blocks = message.list("content");
+    final List<Json> rewritten =
+        blocks.stream()
+            .map(
+                item ->
+                    item instanceof final Json.Obj block && "tool_result".equals(block.text("type"))
+                        ? replaceIn(block, block.text("tool_use_id"), "content")
+                        : item)
+            .toList();
+    return rewritten.equals(blocks) ? message : message.with("content", new Json.Arr(rewritten));
+  }
+
+  private Json replaceIn(final Json.Obj holder, final String id, final String name) {
+    final Read read = id == null ? null : reads.get(id);
+    final String text = holder.text(name);
+    if (read == null
+        || text == null
+        || text.getBytes(StandardCharsets.UTF_8).length < MIN_BYTES
+        || changes.stream().noneMatch(change -> change.isLaterChangeOf(read))) {
+      return holder;
+    }
+    count++;
+    String retrieve = "";
+    if (withMarkers) {
+      final String key = OriginalKey.of(text);
+      originals.put(key, text);
+      retrieve = " Retrieve original: hash=" + key;
+    }
+    return holder.with(
+        name,
+        Json.of(
+            "[Read content stale: "
+                + read.path()
+                + " was modified after this read — re-read the file for current content."
+                + retrieve
+                + "]"));
+  }
+}

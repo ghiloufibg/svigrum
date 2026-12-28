@@ -13,7 +13,8 @@ public record ProxyConfig(
     int maxBodyBytes,
     Duration connectTimeout,
     Duration responseTimeout,
-    boolean standalone) {
+    boolean standalone,
+    CompressionConfig compression) {
 
   public static final String DEFAULT_HOST = "127.0.0.1";
   public static final int DEFAULT_PORT = 8787;
@@ -32,7 +33,8 @@ public record ProxyConfig(
         bodyLimit(settings.integer("MAX_BODY_MB", DEFAULT_MAX_BODY_MB)),
         Duration.ofSeconds(settings.integer("CONNECT_TIMEOUT_SECONDS", 10)),
         Duration.ofSeconds(settings.integer("REQUEST_TIMEOUT_SECONDS", 300)),
-        true);
+        true,
+        CompressionConfig.from(settings));
   }
 
   public ProxyConfig withHost(final String value) {
@@ -44,7 +46,8 @@ public record ProxyConfig(
         maxBodyBytes,
         connectTimeout,
         responseTimeout,
-        standalone);
+        standalone,
+        compression);
   }
 
   public ProxyConfig withPort(final int value) {
@@ -56,7 +59,8 @@ public record ProxyConfig(
         maxBodyBytes,
         connectTimeout,
         responseTimeout,
-        standalone);
+        standalone,
+        compression);
   }
 
   public ProxyConfig withOpenAiUrl(final String value) {
@@ -68,7 +72,8 @@ public record ProxyConfig(
         maxBodyBytes,
         connectTimeout,
         responseTimeout,
-        standalone);
+        standalone,
+        compression);
   }
 
   public ProxyConfig withAnthropicUrl(final String value) {
@@ -80,13 +85,35 @@ public record ProxyConfig(
         maxBodyBytes,
         connectTimeout,
         responseTimeout,
-        standalone);
+        standalone,
+        compression);
+  }
+
+  public ProxyConfig withCompression(final CompressionConfig value) {
+    return new ProxyConfig(
+        host,
+        port,
+        openAiUrl,
+        anthropicUrl,
+        maxBodyBytes,
+        connectTimeout,
+        responseTimeout,
+        standalone,
+        value);
   }
 
   /** Marks a proxy that ends with the agent it serves. */
   public ProxyConfig ownedByAgent() {
     return new ProxyConfig(
-        host, port, openAiUrl, anthropicUrl, maxBodyBytes, connectTimeout, responseTimeout, false);
+        host,
+        port,
+        openAiUrl,
+        anthropicUrl,
+        maxBodyBytes,
+        connectTimeout,
+        responseTimeout,
+        false,
+        compression);
   }
 
   private static int port(final int value) {

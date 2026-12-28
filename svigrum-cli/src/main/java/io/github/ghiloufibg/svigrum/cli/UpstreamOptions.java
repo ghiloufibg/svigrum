@@ -2,6 +2,7 @@ package io.github.ghiloufibg.svigrum.cli;
 
 import io.github.ghiloufibg.svigrum.core.Settings;
 import io.github.ghiloufibg.svigrum.proxy.ProxyConfig;
+import io.github.ghiloufibg.svigrum.transforms.CompressionMode;
 import picocli.CommandLine.Option;
 
 /** The options shared by the commands that start a proxy. */
@@ -17,10 +18,24 @@ final class UpstreamOptions {
   @Option(names = "--anthropic-api-url", description = "Upstream for Anthropic requests.")
   private String anthropicUrl;
 
+  @Option(
+      names = "--mode",
+      description =
+          "cache (default): compress only what is new. token: also compress an older history that"
+              + " the provider no longer has in its cache.")
+  private String mode;
+
+  @Option(names = "--no-optimize", description = "Forward requests without compressing them.")
+  private boolean isDisabled;
+
   ProxyConfig apply(final Settings settings) {
     ProxyConfig config = ProxyConfig.from(settings);
     config = port == null ? config : config.withPort(port);
     config = openAiUrl == null ? config : config.withOpenAiUrl(openAiUrl);
-    return anthropicUrl == null ? config : config.withAnthropicUrl(anthropicUrl);
+    config = anthropicUrl == null ? config : config.withAnthropicUrl(anthropicUrl);
+    if (mode != null) {
+      config = config.withCompression(config.compression().withMode(CompressionMode.of(mode)));
+    }
+    return isDisabled ? config.withCompression(config.compression().disabled()) : config;
   }
 }

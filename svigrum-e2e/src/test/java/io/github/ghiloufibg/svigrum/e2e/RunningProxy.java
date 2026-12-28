@@ -37,19 +37,26 @@ final class RunningProxy implements AutoCloseable {
     return command;
   }
 
-  static RunningProxy start(final String upstream, final Path home) throws IOException {
+  static RunningProxy start(final String upstream, final Path home, final String... options)
+      throws IOException {
     return start(
         Map.of(
             "SVIGRUM_HOME", home.toString(),
             "OPENAI_TARGET_API_URL", upstream,
             "ANTHROPIC_TARGET_API_URL", upstream),
-        ProcessBuilder.Redirect.INHERIT);
+        ProcessBuilder.Redirect.INHERIT,
+        options);
   }
 
-  static RunningProxy start(final Map<String, String> settings, final ProcessBuilder.Redirect log)
+  static RunningProxy start(
+      final Map<String, String> settings,
+      final ProcessBuilder.Redirect log,
+      final String... options)
       throws IOException {
+    final List<String> arguments = new ArrayList<>(List.of("proxy", "--port", "0"));
+    arguments.addAll(List.of(options));
     final ProcessBuilder builder =
-        new ProcessBuilder(command("proxy", "--port", "0")).redirectError(log);
+        new ProcessBuilder(command(arguments.toArray(String[]::new))).redirectError(log);
     builder.environment().putAll(settings);
     final Process process = builder.start();
     final BufferedReader output = process.inputReader();

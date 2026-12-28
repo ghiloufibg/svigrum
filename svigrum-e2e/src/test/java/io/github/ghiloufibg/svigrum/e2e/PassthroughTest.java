@@ -33,7 +33,7 @@ class PassthroughTest {
   @BeforeEach
   void startServers() throws IOException {
     provider = FakeProvider.start();
-    proxy = RunningProxy.start(provider.url(), folder);
+    proxy = RunningProxy.start(provider.url(), folder, "--no-optimize");
   }
 
   @AfterEach

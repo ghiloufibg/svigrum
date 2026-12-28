@@ -127,10 +127,10 @@ If both ONNX routes fail, M8 leaves 1.0, and prose uses TextCrusher. Everything 
 ## M5: Pipeline and lossless compression
 
 - [x] Token counting: JTokkit for OpenAI models and, as an approximation, for Anthropic models
-- [ ] Compression policies, live zone, prefix tracking, and the cost check for breaking the cache
-- [ ] `cache` and `token` modes
-- [ ] Pipeline with circuit breaker: any failure forwards the original request
-- [ ] CacheAligner (detection only)
+- [x] Compression policies, live zone and prefix tracking. A cost check is not needed: what was sent is only changed once the provider's cache must have expired
+- [x] `cache` and `token` modes
+- [x] Pipeline with circuit breaker: any failure forwards the original request
+- [x] CacheAligner (detection only)
 - [x] Regex content detection, git status and diff detection, and the misroute guards
 - [x] ContentRouter: strategy choice, routing markers, mixed content, read protection, HTML passed through (D4). Plan several sessions
 - [x] Lossless folds, JSON minifier, and SmartCrusher's lossless path
@@ -144,12 +144,12 @@ If both ONNX routes fail, M8 leaves 1.0, and prose uses TextCrusher. Everything 
 
 This comes before the lossy compressors, unlike in the spec: dropping content before the model can retrieve it would lose information. It is also the hardest streaming work, so it is better met early.
 
-- [ ] Store: hashing, 30-minute expiry, size limits, optional file persistence
-- [ ] Marker format, tool injection for each wire format, retrieval endpoints
-- [ ] Retrieval in non-streaming responses: run the call, follow up upstream, remove the trace
-- [ ] Retrieval in streaming responses: hold back output only once a retrieval call starts
-- [ ] Several retrievals in one turn, retrieval mixed with real tool calls, expired and unknown hashes
-- [ ] Read lifecycle: replace stale and superseded reads by markers
+- [x] Store: hashing, 30-minute expiry, size limits, optional file persistence
+- [x] Marker format, tool injection for each wire format, retrieval endpoints
+- [x] Retrieval in non-streaming responses: run the call, follow up upstream, remove the trace
+- [x] Retrieval in streaming responses: hold back output only once a retrieval call starts
+- [x] Several retrievals in one turn, retrieval mixed with real tool calls, expired and unknown hashes
+- [x] Read lifecycle: replace stale reads by markers (superseded ones are off by default in Headroom, and left alone)
 
 **Exit gate**
 - The retrieval round trip passes in all three formats, streaming and not, with streams split at random byte positions.

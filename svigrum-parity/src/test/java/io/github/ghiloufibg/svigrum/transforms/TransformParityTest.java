@@ -110,6 +110,24 @@ class TransformParityTest {
         .isEmpty();
   }
 
+  @Test
+  void tools_are_compacted_like_the_reference_does() throws IOException {
+    assertThat(
+            Corpus.differences(
+                "tools",
+                in -> Json.object("tools", ToolSchemas.compact((Json.Arr) in.get("tools")))))
+        .isEmpty();
+  }
+
+  @Test
+  void changing_text_in_prompts_is_found_like_the_reference_does() throws IOException {
+    assertThat(
+            Corpus.differences(
+                "volatile",
+                in -> Json.object("kinds", list(VolatileText.kinds(in.text("input")), Json::of))))
+        .isEmpty();
+  }
+
   private static double bias(final Json.Obj in) {
     return ((Json.Num) in.get("bias")).asDouble();
   }

@@ -1,0 +1,6 @@
+{
+  "resources": [
+    { "glob": "com/knuddels/jtokkit/cl100k_base.tiktoken" },
+    { "glob": "com/knuddels/jtokkit/o200k_base.tiktoken" }
+  ]
+}

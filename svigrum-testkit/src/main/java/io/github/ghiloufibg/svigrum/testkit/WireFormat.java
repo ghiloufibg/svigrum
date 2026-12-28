@@ -279,7 +279,12 @@ public enum WireFormat {
     @Override
     String stream(final Answer answer) {
       final Json.Obj complete = answer(answer);
-      return typed(Json.object("type", Json.of("response.created"), "response", complete))
+      return typed(
+              Json.object(
+                  "type",
+                  Json.of("response.created"),
+                  "response",
+                  complete.with("output", Json.array())))
           + typed(
               Json.object(
                   "type",

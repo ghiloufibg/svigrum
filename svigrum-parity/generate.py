@@ -313,6 +313,44 @@ def route(rng):
     }
 
 
+def tools(rng):
+    from headroom.proxy.tool_schema_compaction import compact_tools
+
+    names = ["title", "description", "$schema", "query", "examples", "properties", "items", "default", "readOnly"]
+    texts = ["Runs  a\n command.", " title ", "a\u3000b\u00a0c", "x", "\\n"]
+
+    def schema(depth):
+        if depth == 0 or rng.random() < 0.2:
+            return rng.choice([rng.choice(texts), 1, 2.5, True, None, [], {}])
+        if rng.random() < 0.2:
+            return [schema(depth - 1) for _ in range(rng.randint(0, 3))]
+        return {name: schema(depth - 1) for name in rng.sample(names, rng.randint(1, 5))}
+
+    listed = [
+        {"type": "function", "name": f"tool{i}", "description": rng.choice(texts), "parameters": schema(5)}
+        for i in range(rng.randint(1, 4))
+    ]
+    payload, _, _, _ = compact_tools({"tools": listed})
+    return {"tools": listed}, {"tools": payload["tools"]}
+
+
+def volatile(rng):
+    import uuid
+
+    from headroom.transforms.cache_aligner import detect_volatile_content
+
+    digits = "0123456789abcdef"
+    words = [
+        "Today", "is", "well-known", "T-shirt", "2025-12-09", "2025-13-01", "2025-12-09T10:11:12Z",
+        "2025-12-09T10:11:12.123+02:00", "20251209T101112", "2025-W50-2", "2025-12-9", "10:11", "a.b.c",
+        "2025-12-09T25:00", "1.2.3", "node-v22.0.0-linux", "abcd.efgh.ijkl", "headers.payload.signature",
+        str(uuid.UUID(int=rng.getrandbits(128))), "".join(rng.choices(digits, k=rng.choice([31, 32, 40, 64]))),
+        "x" * 32, "-" * 36, "2025-12-09 10:11", "v2025-12-09",
+    ]
+    text = " ".join(rng.choice(["", "(", '"', "**"]) + w + rng.choice(["", ".", ")", ",", "**"]) for w in rng.choices(words, k=rng.randint(1, 12)))
+    return {"input": text}, {"kinds": [finding.label for finding in detect_volatile_content(text)]}
+
+
 GENERATORS = {
     "command": command,
     "config": config,
@@ -328,6 +366,8 @@ GENERATORS = {
     "search": search,
     "table": table,
     "text": text,
+    "tools": tools,
+    "volatile": volatile,
 }
 
 
