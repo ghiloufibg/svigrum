@@ -1,0 +1,227 @@
+# Milestones
+
+Delivery plan for the project described in `PROJECT.md`. Each milestone ends with something that can be demonstrated, and is done only when every line of its exit gate is true. There are no dates: the spec's 12-week schedule predates the source review below, and M0's inventory is what makes an estimate possible.
+
+Tasks marked **(owner)** are written or decided by the project owner, not by Claude.
+
+| | Milestone | What you can do at the end | Needs |
+|---|---|---|---|
+| M0 | Baseline and scope | Know exactly what will be ported | - |
+| M1 | Native skeleton | Run a native executable on three systems, with ONNX proven or ruled out | M0 pin |
+| M2 | Test kit and parity corpus | Test everything without a subscription | M0, M1 |
+| M3 | Transparent proxy | **Use Svigrúm daily in BYOK mode**, with no compression | M2 |
+| M4 | Subscription mode | Use it with a Copilot seat | M3 |
+| M5 | Pipeline and lossless compression | Save tokens with no information loss | M3 |
+| M6 | CCR retrieval loop | Drop content safely, because the model can get it back | M5 |
+| M7 | Lossy compressors | **Reach most of Headroom's savings** | M6 |
+| M8 | ML detection and Kompress | Compress prose as Headroom does | M1 spike, M7 |
+| M9 | MCP and measurement | See and prove the savings | M6 |
+| M10 | Release 1.0 | Hand a pinned build to a company | all |
+
+M4 can run in parallel with M5 to M7. M9 can run in parallel with M7 and M8.
+
+## Corrections to the spec
+
+Found by reading Headroom **v0.46.0** (commit `af9f752c802aa9f249aa5be89e10f3f6bccb5623`, 9 December 2026), the latest release at the time of writing and the proposed pin. File paths are Headroom's.
+
+| `PROJECT.md` says | The source says | Effect on the plan |
+|---|---|---|
+| ONNX Runtime is only needed for Kompress | Content detection also uses it: Google's Magika model is the first detector on Linux and macOS (`transforms/detection.rs`). On Windows the default is a pure-Python regex detector, which is also the fallback elsewhere (`content_router.py`, `_resolve_detect_backend`) | Port the regex detector in M5 and Magika in M8. Record the corpus with both `HEADROOM_DETECT_BACKEND` values |
+| `max_lossy_ratio` may stop lossy compression for subscription traffic | The constants exist (0.45 PAYG and OAuth, 0.25 subscription), but no compressor reads them. The source comments call them "plumbed-but-unconsumed" | Port the constants without enforcing them. Do not assume subscription traffic is lossless-only |
+| BYOK is the default; subscription only on request | Without a provider key but with a GitHub login, `wrap copilot` silently switches to a **native** mode that redirects the CLI with `COPILOT_API_URL` instead of the BYOK variables. `--native` forces it | Native mode is missing from the spec. Decision D2 |
+| `unwrap copilot` removes a marker-delimited profile block | In v0.46.0 the command only stops the local proxy (`cli/wrap.py`). Durable setup belongs to the install commands | Port the small command. Durable setup is decision D3 |
+| `mcp install` for Copilot CLI is ported | Headroom's `mcp_registry` has no Copilot entry | New feature with no parity reference: specify it ourselves (M9) |
+| HTMLExtractor is ported | It wraps the Python library `trafilatura`, which is only in the `html` extra. The `slim-nonroot` image is built with `proxy,bedrock,redis`, so there HTML should pass through unchanged. Confirm in the image | Decision D4. Porting `trafilatura` would be a large project of its own |
+| Seven content types | The router also has tabular, structured config, mixed content and JSON minifier strategies, plus lossless folds that run first | Added to M5 and M7 |
+| - | The model files are large: the preferred int8 Kompress model is 261 MB | Show download progress and never block a request on it (M8) |
+
+Scale, from the same tag, tests included: SmartCrusher and TextCrusher together are about 16,000 lines of Rust, `content_router.py` is 9,400 lines, and the OpenAI, Anthropic and streaming handlers are 22,800 lines, much of which serves other agents. The router and the handlers, not the compressors, are the largest unknowns.
+
+## M0: Baseline and scope
+
+- [ ] Pin the Headroom release, commit and `slim-nonroot` image digest in the README
+- [ ] Add `LICENSE` (Apache 2.0), `NOTICE` crediting Headroom, and the ported-file header template
+- [ ] Trace the code that Copilot CLI traffic reaches: provider, `wrap`, proxy handlers, router, transforms, CCR, MCP, CLI
+- [ ] Write the inventory as `svigrum-parity/inventory.tsv`: feature, Headroom file, Svigrúm module, milestone, parity test, status
+- [ ] List every Headroom setting reachable from those paths, with its default
+- [ ] **(owner)** Decide D1 to D5 and approve the exclusions
+
+| Decision | Recommendation |
+|---|---|
+| D1. Which version to pin | v0.46.0, and no upgrade before M10 |
+| D2. Native mode (`COPILOT_API_URL`) | Port it in M4 behind `--native`. Do not switch to it implicitly: the spec wants subscription use to be explicit |
+| D3. Durable wrapping | Move to stretch: only the proxy stop is part of the CLI wrapper |
+| D4. HTML | Pass through, matching the reference image |
+| D5. Behaviour on Windows | Follow Headroom's own Windows default (regex detector) and make Magika opt-in there |
+
+**Exit gate**
+- Every inventory row has a milestone or an approved exclusion.
+- M3 to M9 are re-checked against the inventory, and this file is updated.
+
+## M1: Native skeleton
+
+- [ ] Maven multi-module build with only the modules M1 to M3 need; add the others when their milestone starts
+- [ ] Formatter, Checkstyle test-name rule, enforcer allow list, `pre-commit` hook running `mvn verify`
+- [ ] `svigrum-core`: configuration (`SVIGRUM_` with `HEADROOM_` fallback), exceptions, logging
+- [ ] `svigrum --version` as a native executable, built by CI on Windows, macOS and Linux
+- [ ] Spike: HTTP server, virtual threads and streaming HTTPS client in a native image
+- [ ] Spike: load ONNX Runtime through FFM in a native Windows executable and run one Kompress inference; if it fails, repeat with JNI
+
+**Exit gate**
+- CI is green on all three systems, and the native executable starts in under 100 ms on each.
+- The README records the FFM or JNI decision, with the measured inference time.
+
+If both ONNX routes fail, M8 leaves 1.0, and prose uses TextCrusher. Everything else in the plan is unaffected.
+
+## M2: Test kit and parity corpus
+
+- [ ] Fake model provider: three wire formats, streaming and not, request recording, scripted and rule-based answers, failure modes
+- [ ] Fake agent: the agent loop, fixture tool outputs, Copilot CLI request shapes
+- [ ] Capture real Copilot CLI traffic in BYOK mode into a gitignored folder, and derive synthetic fixtures from it
+- [ ] **(owner)** Corpus generator and parity harness. Headroom's own `tests/parity` recorders and fixtures are a useful starting point
+- [ ] Compressor corpus, recorded with both detector backends
+- [ ] Request-level corpus, recorded through the pinned image for PAYG, OAuth and subscription headers
+- [ ] **(owner)** Assertions for the end-to-end scenarios
+
+**Exit gate**
+- The fake agent completes a 30-turn session against the fake provider directly, in all three formats.
+- Generating the corpus twice gives identical files. Non-deterministic cases are listed.
+- The harness fails on a deliberately wrong output.
+
+## M3: Transparent proxy (first usable release)
+
+- [ ] Wire-format readers and writers that preserve unmodified bytes exactly
+- [ ] Routes for chat completions, responses, messages and model listing; health and stats
+- [ ] Streaming passthrough: backpressure, client disconnect, upstream failure, compressed bodies
+- [ ] Auth-mode classification and header handling
+- [ ] Corporate network: HTTP proxies, CA bundle, OS certificate store, strict TLS, loopback-only default
+- [ ] `proxy`, and `wrap copilot` in BYOK mode: child process, signals, exit code, port in use
+- [ ] `doctor`
+- [ ] Smoke test with the real Copilot CLI, in its own CI job
+
+**Exit gate**
+- Forwarded bodies are byte-identical to what the agent sent, and responses to what the provider sent.
+- Error and broken-stream scenarios pass on the JVM and on all three native executables.
+- The real CLI completes a task through `svigrum.exe`, and the first streamed byte is forwarded within 1 ms.
+
+## M4: Subscription mode
+
+- [ ] Fake GitHub: device flow, token exchange, scriptable failures
+- [ ] `copilot-auth login`, `status`, `logout`, with an owner-only token file (ACLs on Windows)
+- [ ] Token resolution order, exchange, caching and refresh during a session
+- [ ] API host selection: advertised plan hosts, enterprise settings, explicit override
+- [ ] `wrap copilot --subscription`, including wire API choice per model and `--model auto`
+- [ ] Native mode, if D2 is approved
+- [ ] `unwrap copilot`
+
+**Exit gate**
+- A session runs from login to answer against the fake GitHub, with a token refresh in the middle.
+- Tokens never appear in logs, at any level, in any auth test.
+- **(owner)** One manual run with a real subscription, or a README note that it is untested.
+
+## M5: Pipeline and lossless compression
+
+- [ ] Token counting: JTokkit for OpenAI models, Headroom's estimator for Anthropic models
+- [ ] Compression policies, live zone, prefix tracking, and the cost check for breaking the cache
+- [ ] `cache` and `token` modes
+- [ ] Pipeline with circuit breaker: any failure forwards the original request
+- [ ] CacheAligner (detection only)
+- [ ] Regex content detection, git status and diff detection, and the misroute guards
+- [ ] ContentRouter: strategy choice, routing markers, mixed content, read protection. Plan several sessions
+- [ ] Lossless folds, JSON minifier, and SmartCrusher's lossless path
+
+**Exit gate**
+- In the 30-turn session, the frozen prefix is byte-identical from one request to the next.
+- An injected compressor crash never changes or fails a request.
+- Parity is green for every M5 inventory row using the regex detector.
+
+## M6: CCR retrieval loop
+
+This comes before the lossy compressors, unlike in the spec: dropping content before the model can retrieve it would lose information. It is also the hardest streaming work, so it is better met early.
+
+- [ ] Store: hashing, 30-minute expiry, size limits, optional file persistence
+- [ ] Marker format, tool injection for each wire format, retrieval endpoints
+- [ ] Retrieval in non-streaming responses: run the call, follow up upstream, remove the trace
+- [ ] Retrieval in streaming responses: hold back output only once a retrieval call starts
+- [ ] Several retrievals in one turn, retrieval mixed with real tool calls, expired and unknown hashes
+- [ ] Read lifecycle: replace stale and superseded reads by markers
+
+**Exit gate**
+- The retrieval round trip passes in all three formats, streaming and not, with streams split at random byte positions.
+- The fake agent never sees any trace of a retrieval call.
+- "Read, edit, read again" keeps the latest read intact.
+
+## M7: Lossy compressors
+
+One compressor per session, each merged only when its corpus is green. Order: highest expected gain first.
+
+- [ ] Shared parts: BM25 relevance, adaptive sizing, anchors, error detection, tag protection
+- [ ] LogCompressor
+- [ ] SmartCrusher: analysis and field roles
+- [ ] SmartCrusher: the lossy strategies and always-keep constraints
+- [ ] SmartCrusher: nested documents
+- [ ] SearchCompressor
+- [ ] DiffCompressor
+- [ ] TextCrusher
+- [ ] Tabular and structured-config compressors
+
+**Exit gate**
+- Output is byte-identical to Headroom's on the whole deterministic corpus, or the difference is listed in the README with its reason.
+- The failing-build and API-exploration scenarios pass: every failure and error item survives.
+- Added latency is p50 under 5 ms and p99 under 50 ms on the native executable.
+
+## M8: ML detection and Kompress
+
+- [ ] ONNX Runtime loading: download, `ORT_DYLIB_PATH`, system library, and its own telemetry disabled
+- [ ] Model download and cache: pinned revisions, checksums, corporate proxy, mirror, offline mode
+- [ ] Tokenizer in Java, with token-ID parity
+- [ ] Kompress inference, gates and TextCrusher fallback
+- [ ] Magika detection for Linux and macOS, with the regex detector as fallback
+
+**Exit gate**
+- Token IDs match the reference tokenizer on the whole corpus.
+- Kompress output matches Headroom's with the same model and runtime version.
+- With the runtime or model missing, blocked or corrupted, requests still succeed and the cause is logged once.
+- Nothing is downloaded until a request needs it, and that request does not wait for the download.
+- M7's latency figures are measured again with ML enabled, and published.
+
+## M9: MCP and measurement
+
+- [ ] MCP server over stdio: `compress`, `retrieve`, `stats`
+- [ ] `mcp install` for Copilot CLI: our own design, reversible, leaving other entries untouched
+- [ ] `savings` and `perf`
+- [ ] Output verbosity steering and holdout; `output-savings` with its confidence interval
+- [ ] `POST /admin/runtime-env`
+
+**Exit gate**
+- The real Copilot CLI lists and calls the MCP tools.
+- Reported savings equal the difference between the requests recorded by the fake agent and by the fake provider.
+- With steering off, which is the default, no request is changed by it.
+
+## M10: Release 1.0
+
+- [ ] Every inventory row is ported with a parity test, or excluded with approval
+- [ ] All performance targets measured on native executables, including memory under 150 MB, and published
+- [ ] Security review: loopback, token storage, logs, TLS, downloads
+- [ ] Distroless non-root container image
+- [ ] README: setup, settings mapping, intended differences, exclusions, licences
+- [ ] Release workflow: three executables, checksums, image digest
+
+**Exit gate**
+- The full end-to-end suite passes against the exact files being released.
+- A new user goes from download to a compressed session using only the README.
+
+## After 1.0
+
+CodeCompressor, `learn`, `dashboard` and background service, durable wrapping, keychain storage, read-only TOIN, and upgrading the pinned Headroom version.
+
+## Main risks
+
+| Risk | Handled by |
+|---|---|
+| ONNX Runtime does not work in a native Windows executable | Spike in M1; TextCrusher fallback |
+| Headroom moves fast: 173 files under `headroom` and `crates` changed in the 17 days after v0.46.0 | Fixed pin until 1.0 |
+| The router and proxy handlers hold many undocumented rules | Inventory in M0; request-level corpus in M2 |
+| Python and Java differ on regexes, Unicode, float formatting and JSON number output | Test these first in each port; compare bytes, not parsed values |
+| Copilot CLI changes its request format | Smoke test with the real CLI; refresh the captures |
+| The real subscription service differs from the fake GitHub | Manual run in M4 |

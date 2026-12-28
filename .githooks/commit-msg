@@ -1,0 +1,24 @@
+#!/bin/sh
+# Rejects AI mentions, non-Conventional subjects and messages over 3 lines.
+# Enable once per clone: git config core.hooksPath .githooks
+
+message=$(sed '/^# -* >8 -*$/,$d' "$1" | grep -v '^#' | sed -e :a -e '/^\n*$/{$d;N;ba' -e '}')
+subject=$(printf '%s\n' "$message" | head -n 1)
+
+fail() {
+  echo "commit-msg: $1" >&2
+  exit 1
+}
+
+if printf '%s\n' "$message" | grep -Eiq 'claude|copilot|chatgpt|gemini|codex'; then
+  fail "message mentions an AI assistant; describe the change only"
+fi
+if printf '%s\n' "$message" | grep -Eiqw 'ai|co-authored-by|generated (with|by)'; then
+  fail "message contains AI attribution; describe the change only"
+fi
+if ! printf '%s\n' "$subject" | grep -Eq '^(feat|fix|chore|refactor|docs|test|build|ci|perf|style|revert)(\([a-z0-9-]+\))?!?: .+'; then
+  fail "subject must follow Conventional Commits, e.g. 'feat(proxy): stream responses'"
+fi
+if [ "$(printf '%s\n' "$message" | wc -l)" -gt 3 ]; then
+  fail "message is longer than 3 lines"
+fi
