@@ -44,6 +44,8 @@ mvn verify -Dsvigrum.agent.folder=<folder containing copilot>   # adds tests wit
 git config core.hooksPath .githooks
 ```
 
+The parity tests compare the output with recorded answers of Headroom, in `svigrum-parity/corpus`. `svigrum-parity/generate.py` records them, or more of them: `python generate.py --cases 5000 --seed 7 --out <folder>`, then `mvn verify -Dsvigrum.corpus=<folder>`.
+
 ## Reference version
 
 | | |
@@ -68,6 +70,7 @@ git config core.hooksPath .githooks
 | WebSocket connections are refused; Copilot CLI uses plain HTTP by default | Not needed so far |
 | Requests from web pages are refused | A page could otherwise use the local proxy |
 | HTML passes through unchanged | Headroom's reference image does not include its HTML extractor either |
+| Prose in Chinese, Japanese or Korean is not shortened | Splitting it into words needs a large dictionary |
 | No telemetry, update check or usage polling | Only the provider, GitHub sign-in and model downloads are contacted |
 
 ## Licence

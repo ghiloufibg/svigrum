@@ -3,3 +3,4 @@ captures/
 claudedocs/
 .idea/
 *.iml
+__pycache__/

@@ -83,7 +83,7 @@ If both ONNX routes fail, M8 leaves 1.0, and prose uses TextCrusher. Everything 
 - [x] Fake model provider: three wire formats, streaming and not, request recording, scripted and rule-based answers, failure modes
 - [x] Fake agent: the agent loop, fixture tool outputs, Copilot CLI request shapes
 - [x] Capture real Copilot CLI traffic in BYOK mode into a gitignored folder, and derive synthetic fixtures from it
-- [ ] **(owner)** Corpus generator and parity harness. Headroom's own `tests/parity` recorders and fixtures are a useful starting point
+- [x] **(owner)** Corpus generator and parity harness. Headroom's own `tests/parity` recorders and fixtures are a useful starting point
 - [ ] Compressor corpus, recorded with both detector backends
 - [ ] Request-level corpus, recorded through the pinned image for PAYG, OAuth and subscription headers
 - [ ] **(owner)** Assertions for the end-to-end scenarios
@@ -161,13 +161,13 @@ This comes before the lossy compressors, unlike in the spec: dropping content be
 One compressor per session, each merged only when its corpus is green. Order: highest expected gain first.
 
 - [ ] Shared parts: BM25 relevance, adaptive sizing, anchors, error detection, tag protection
-- [ ] LogCompressor
+- [x] LogCompressor
 - [ ] SmartCrusher: analysis and field roles
 - [ ] SmartCrusher: the lossy strategies and always-keep constraints
 - [ ] SmartCrusher: nested documents
-- [ ] SearchCompressor
-- [ ] DiffCompressor
-- [ ] TextCrusher
+- [x] SearchCompressor
+- [x] DiffCompressor
+- [x] TextCrusher
 - [ ] Tabular and structured-config compressors
 
 **Exit gate**
