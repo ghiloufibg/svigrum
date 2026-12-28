@@ -39,6 +39,13 @@ final class MixedContent {
       return language != null;
     }
 
+    /** The section with the fences around a code block, if it is one. */
+    String source() {
+      return isCodeBlock()
+          ? String.join("\n", lines.subList(firstLine, Math.min(lastLine + 1, lines.size())))
+          : content;
+    }
+
     private Section plus(final Section next) {
       return new Section(
           content + "\n" + next.content, type, null, firstLine, next.lastLine, false, lines);

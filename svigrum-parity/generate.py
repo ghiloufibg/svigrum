@@ -194,6 +194,44 @@ def parts(rng):
     return {"input": text, "query": question}, {"parts": [list(run) for run in runs]}
 
 
+def route(rng):
+    from headroom.config import RelevanceScorerConfig
+    from headroom.transforms import content_router as router
+
+    grouped, marker = rng.random() < 0.3, rng.random() < 0.85
+    config = router.ContentRouterConfig(
+        enable_kompress=False,
+        enable_html_extractor=False,
+        lossless_then_lossy=True,
+        relevance=RelevanceScorerConfig(tier="bm25"),
+        search_group_by_file=grouped,
+        ccr_inject_marker=marker,
+    )
+    text = corpus_texts.text(rng)
+    words = [w for w in re.findall("[A-Za-z]+", text) if len(w) > 3] or ["none"]
+    question = rng.choice(["", corpus_search.context(rng), " ".join(rng.choices(words, k=3))])
+    bias = rng.choice([1.0, 1.0, 1.5, 0.7])
+    store = _stored()
+    result = router.ContentRouter(config).compress(text, context=question, bias=bias)
+    lossy = result.strategy_used in router.ContentRouter.LOSSY_UNMARKED_STRATEGIES
+    marked = bool(router.CCR_RETRIEVAL_MARKER_RE.search(result.compressed))
+    return {
+        "input": text,
+        "query": question,
+        "bias": bias,
+        "grouped": grouped,
+        "marker": marker,
+    }, {
+        "text": result.compressed,
+        "strategy": result.strategy_used.value,
+        "steps": result.strategy_chain,
+        "tokens": [result.total_original_tokens, result.total_compressed_tokens],
+        "lost": result.compressed != text
+        and (result.unrecoverable_sections or (lossy and not marked)),
+        "originals": _originals(store, result.compressed),
+    }
+
+
 GENERATORS = {
     "command": command,
     "config": config,
@@ -203,6 +241,7 @@ GENERATORS = {
     "log": log,
     "parts": parts,
     "passages": passages,
+    "route": route,
     "search": search,
     "table": table,
     "text": text,

@@ -22,6 +22,12 @@ public final class ConfigCompressor {
           Pattern.MULTILINE);
 
   private final SmartCrusher crusher = new SmartCrusher(true, false);
+  private final boolean withMarker;
+
+  /** Without a marker, nothing is left out. */
+  public ConfigCompressor(final boolean withMarker) {
+    this.withMarker = withMarker;
+  }
 
   public Crushed compress(final String content, final String question, final double bias) {
     final Detection detection = ContentDetector.detect(content);
@@ -29,7 +35,7 @@ public final class ConfigCompressor {
       return new Crushed(content, Map.of());
     }
     final Optional<Crushed> table =
-        detection.format() == Detection.Format.TOML && content.contains("[[")
+        withMarker && detection.format() == Detection.Format.TOML && content.contains("[[")
             ? asTable(content, question, bias)
             : Optional.empty();
     final Crushed folded = folded(content, detection.format());
@@ -66,7 +72,7 @@ public final class ConfigCompressor {
             });
   }
 
-  private static Crushed folded(final String content, final Detection.Format format) {
+  private Crushed folded(final String content, final Detection.Format format) {
     final Rows rows = Rows.of(content);
     final List<String> kept = new ArrayList<>();
     for (final String row : rows.rows()) {
@@ -76,7 +82,7 @@ public final class ConfigCompressor {
     }
     final int leftOut = rows.rows().size() - kept.size();
     final String stripped = new Rows(kept, rows.endsLine()).join();
-    if (leftOut == 0 || !mayDropLines(content, stripped, format)) {
+    if (!withMarker || leftOut == 0 || !mayDropLines(content, stripped, format)) {
       return new Crushed(LosslessFolds.fold(content, LosslessFolds.Kind.CONFIG), Map.of());
     }
     final String key = OriginalKey.of(content);

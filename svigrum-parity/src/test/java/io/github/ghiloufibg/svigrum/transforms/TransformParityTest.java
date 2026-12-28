@@ -101,7 +101,7 @@ class TransformParityTest {
 
   @Test
   void config_files_are_compressed_like_the_reference_does() throws IOException {
-    final ConfigCompressor compressor = new ConfigCompressor();
+    final ConfigCompressor compressor = new ConfigCompressor(true);
     assertThat(
             Corpus.differences(
                 "config",
@@ -171,5 +171,43 @@ class TransformParityTest {
                                 new Json.Arr(
                                     List.of(Json.of(part.isRelevant()), Json.of(part.text())))))))
         .isEmpty();
+  }
+
+  @Test
+  void texts_are_routed_like_the_reference_does() throws IOException {
+    assertThat(Corpus.differences("route", TransformParityTest::routed)).isEmpty();
+  }
+
+  private static Json.Obj routed(final Json.Obj in) {
+    final String text = in.text("input");
+    final ContentRouter.Routed routed =
+        new ContentRouter(
+                in.isTrue("marker"),
+                in.isTrue("grouped"),
+                ProseCompressor.NONE,
+                new TokenEstimator())
+            .compress(text, in.text("query"), bias(in));
+    final Map<String, Json> originals = new TreeMap<>();
+    routed
+        .originals()
+        .forEach(
+            (key, original) -> {
+              if (routed.text().contains(key)) {
+                originals.put(key, Json.of(original));
+              }
+            });
+    return Json.object(
+        "text",
+        Json.of(routed.text()),
+        "strategy",
+        Json.of(routed.strategy().id()),
+        "steps",
+        list(routed.steps(), Json::of),
+        "tokens",
+        list(List.of(routed.tokensBefore(), routed.tokensAfter()), Json::of),
+        "lost",
+        Json.of(!routed.text().equals(text) && !routed.isRecoverable()),
+        "originals",
+        new Json.Obj(originals));
   }
 }
