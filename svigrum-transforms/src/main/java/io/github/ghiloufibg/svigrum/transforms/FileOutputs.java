@@ -22,7 +22,7 @@ final class FileOutputs {
   private FileOutputs() {}
 
   /** Whether the agent will probably edit what it just read, so that it needs every line. */
-  static boolean mustStay(final String output, final String command) {
+  static boolean mustStay(final String output, final String command, final ContentRouter router) {
     if (output.isEmpty()) {
       return false;
     }
@@ -30,7 +30,7 @@ final class FileOutputs {
     if (tree.lookingAt() && ShellCommands.readsFile(command, tree.group(1))) {
       return false;
     }
-    final Detection detection = ContentDetector.detectUnwrapped(output);
+    final Detection detection = router.detect(output);
     return detection.format() == Detection.Format.FIXED_WIDTH || !DATA.contains(detection.type());
   }
 }

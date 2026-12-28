@@ -8,6 +8,7 @@ import io.github.ghiloufibg.svigrum.mcp.ProxyLink;
 import io.github.ghiloufibg.svigrum.mcp.Tools;
 import io.github.ghiloufibg.svigrum.metrics.RequestLog;
 import io.github.ghiloufibg.svigrum.proxy.ProxyConfig;
+import io.github.ghiloufibg.svigrum.proxy.ProxyServer;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -33,7 +34,7 @@ final class McpCommand implements Callable<Integer> {
   int serve() throws IOException {
     final Settings settings = parent.settings();
     try (ProxyLink proxy = new ProxyLink(ProxyConfig.from(settings).port());
-        Tools tools = new Tools(proxy, log(settings))) {
+        Tools tools = new Tools(proxy, log(settings), ProxyServer.models(settings))) {
       new McpServer(tools).serve(System.in, System.out);
     }
     return 0;

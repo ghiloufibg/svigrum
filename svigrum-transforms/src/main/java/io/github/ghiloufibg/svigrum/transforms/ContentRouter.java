@@ -49,7 +49,7 @@ public final class ContentRouter {
       PythonText.regex("^\\s*(?:<!doctype\\s+html|<html[\\s>])", Pattern.CASE_INSENSITIVE);
 
   private final boolean withMarkers;
-  private final ProseCompressor prose;
+  private final Models models;
   private final TokenEstimator tokens;
   private final SmartCrusher crusher;
   private final SearchCompressor search;
@@ -65,10 +65,10 @@ public final class ContentRouter {
   public ContentRouter(
       final boolean withMarkers,
       final boolean grouped,
-      final ProseCompressor prose,
+      final Models models,
       final TokenEstimator tokens) {
     this.withMarkers = withMarkers;
-    this.prose = prose;
+    this.models = models;
     this.tokens = tokens;
     crusher = new SmartCrusher(withMarkers, false);
     search = new SearchCompressor(grouped, withMarkers);
@@ -137,8 +137,12 @@ public final class ContentRouter {
     return fold(content, Strategy.PASSTHROUGH).isPresent();
   }
 
-  private static Strategy strategy(final String content) {
-    final Detection detection = ContentDetector.detectUnwrapped(content);
+  Detection detect(final String content) {
+    return ContentDetector.detectUnwrapped(content, models.kinds());
+  }
+
+  private Strategy strategy(final String content) {
+    final Detection detection = detect(content);
     final Strategy strategy = Strategy.of(detection.type());
     if (detection.format() == Detection.Format.GIT_STATUS || !MixedContent.isMixed(content)) {
       return strategy;
@@ -323,8 +327,7 @@ public final class ContentRouter {
       return EmbeddedJson.replace(
               content,
               json -> {
-                final Result result =
-                    apply(json, Strategy.of(ContentDetector.detectUnwrapped(json).type()), false);
+                final Result result = apply(json, Strategy.of(detect(json).type()), false);
                 return result.text().equals(json)
                     ? Optional.empty()
                     : Optional.of(
@@ -495,7 +498,8 @@ public final class ContentRouter {
       if (count(tags.text()) > MAX_MODEL_TOKENS) {
         return tags.originals().isEmpty() ? keep(log.compress(text, 1), text) : text;
       }
-      return prose
+      return models
+          .prose()
           .compress(tags.text(), context, text)
           .map(this::keep)
           .map(tags::restore)

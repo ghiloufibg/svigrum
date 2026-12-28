@@ -95,9 +95,9 @@ public final class RequestCompressor implements AutoCloseable {
   public RequestCompressor(
       final CompressionMode mode,
       final Limits limits,
-      final ProseCompressor prose,
+      final Models models,
       final Originals originals) {
-    this(mode, limits, routers(mode, prose), originals, System::nanoTime);
+    this(mode, limits, routers(mode, models), originals, System::nanoTime);
     // So that the first request need not wait for the vocabulary.
     threads.execute(() -> ModelTokens.of(""));
   }
@@ -119,11 +119,11 @@ public final class RequestCompressor implements AutoCloseable {
             limits.threads(), Thread.ofPlatform().name("compressor-", 0).daemon().factory());
   }
 
-  static Step routers(final CompressionMode mode, final ProseCompressor prose) {
+  static Step routers(final CompressionMode mode, final Models models) {
     final boolean isGrouped = mode == CompressionMode.TOKEN;
     final TokenEstimator estimator = new TokenEstimator();
-    final ContentRouter marking = new ContentRouter(true, isGrouped, prose, estimator);
-    final ContentRouter plain = new ContentRouter(false, isGrouped, prose, estimator);
+    final ContentRouter marking = new ContentRouter(true, isGrouped, models, estimator);
+    final ContentRouter plain = new ContentRouter(false, isGrouped, models, estimator);
     return (format, messages, start, canRetrieve, tokens) -> {
       final ContentRouter router = canRetrieve ? marking : plain;
       final Rewritten fresh = StaleReads.replace(messages, start, canRetrieve);

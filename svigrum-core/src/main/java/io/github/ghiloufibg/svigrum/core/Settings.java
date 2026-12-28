@@ -81,11 +81,12 @@ public final class Settings {
 
   /** Whether a switch is on: {@code 1}, {@code true}, {@code yes} or {@code on}. */
   public boolean isOn(final String name) {
-    return get(name)
-        .map(
-            value ->
-                Set.of("1", "true", "yes", "on").contains(value.strip().toLowerCase(Locale.ROOT)))
-        .orElse(false);
+    return get(name).filter(Settings::isTrue).isPresent();
+  }
+
+  /** Whether a value means yes. */
+  public static boolean isTrue(final String value) {
+    return Set.of("1", "true", "yes", "on").contains(value.strip().toLowerCase(Locale.ROOT));
   }
 
   /** Svigrúm's own directory, the only place outside the CLI's configuration it writes to. */

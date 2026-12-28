@@ -6,6 +6,7 @@ import static java.lang.foreign.ValueLayout.JAVA_INT;
 import static java.lang.foreign.ValueLayout.JAVA_LONG;
 
 import io.github.ghiloufibg.svigrum.core.SvigrumCompressionException;
+import java.io.IOException;
 import java.lang.foreign.Arena;
 import java.lang.foreign.FunctionDescriptor;
 import java.lang.foreign.Linker;
@@ -13,6 +14,7 @@ import java.lang.foreign.MemoryLayout;
 import java.lang.foreign.MemorySegment;
 import java.lang.foreign.SymbolLookup;
 import java.lang.invoke.MethodHandle;
+import java.nio.channels.FileChannel;
 import java.nio.file.Path;
 
 /**
@@ -26,6 +28,7 @@ public final class OnnxRuntime {
 
   private static final int GET_ERROR_MESSAGE = 2;
   private static final int CREATE_ENV = 3;
+  private static final int DISABLE_TELEMETRY = 6;
   private static final int CREATE_SESSION_FROM_ARRAY = 8;
   static final int RUN = 9;
   private static final int CREATE_SESSION_OPTIONS = 10;
@@ -93,6 +96,7 @@ public final class OnnxRuntime {
                         LOG_WARNINGS,
                         Arena.global().allocateFrom("svigrum"),
                         out));
+    call(() -> (MemorySegment) POINTER.invokeExact(function(DISABLE_TELEMETRY), environment));
     this.memory =
         create(
             out ->
@@ -105,16 +109,17 @@ public final class OnnxRuntime {
     return new OnnxRuntime(library);
   }
 
-  public OnnxSession open(final byte[] model, final int threads) {
+  /** Loads a model. The file is mapped, so that it never fills the heap. */
+  public OnnxSession open(final Path model, final int threads) {
     final MemorySegment options =
         create(out -> (MemorySegment) POINTER.invokeExact(function(CREATE_SESSION_OPTIONS), out));
-    try (Arena arena = Arena.ofConfined()) {
+    try (Arena arena = Arena.ofConfined();
+        FileChannel file = FileChannel.open(model)) {
       call(
           () ->
               (MemorySegment)
                   POINTER_INT.invokeExact(function(SET_INTRA_OP_THREADS), options, threads));
-      final MemorySegment bytes = arena.allocate(model.length, Long.BYTES);
-      MemorySegment.copy(model, 0, bytes, java.lang.foreign.ValueLayout.JAVA_BYTE, 0, model.length);
+      final MemorySegment bytes = file.map(FileChannel.MapMode.READ_ONLY, 0, file.size(), arena);
       return new OnnxSession(
           this,
           create(
@@ -124,9 +129,11 @@ public final class OnnxRuntime {
                           function(CREATE_SESSION_FROM_ARRAY),
                           environment,
                           bytes,
-                          (long) model.length,
+                          bytes.byteSize(),
                           options,
                           out)));
+    } catch (final IOException e) {
+      throw new SvigrumCompressionException("Cannot read " + model + ": " + e, e);
     } finally {
       release(RELEASE_SESSION_OPTIONS, options);
     }

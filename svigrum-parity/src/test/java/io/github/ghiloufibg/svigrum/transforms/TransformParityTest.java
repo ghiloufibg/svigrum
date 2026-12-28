@@ -28,7 +28,7 @@ class TransformParityTest {
         "regex",
         described(ContentDetector.detect(text)),
         "unwrapped",
-        described(ContentDetector.detectUnwrapped(text)),
+        described(ContentDetector.detectUnwrapped(text, Models.NONE.kinds())),
         "folds",
         list(
             Stream.concat(
@@ -69,7 +69,7 @@ class TransformParityTest {
         Json.of(ErrorSigns.areStrong(text)));
   }
 
-  private static Json described(final Detection detection) {
+  static Json described(final Detection detection) {
     return new Json.Arr(
         List.of(
             Json.of(detection.type().id()),
@@ -217,8 +217,7 @@ class TransformParityTest {
   }
 
   private static Json.Obj rewritten(final Json.Obj in) {
-    final ContentRouter router =
-        new ContentRouter(true, false, ProseCompressor.NONE, new TokenEstimator());
+    final ContentRouter router = new ContentRouter(true, false, Models.NONE, new TokenEstimator());
     return result(
         "messages",
         new MessageRouter(router, ModelTokens.of("gpt-4o"))
@@ -227,8 +226,7 @@ class TransformParityTest {
 
   @Test
   void input_items_are_compressed_like_the_reference_does() throws IOException {
-    final ContentRouter router =
-        new ContentRouter(true, false, ProseCompressor.NONE, new TokenEstimator());
+    final ContentRouter router = new ContentRouter(true, false, Models.NONE, new TokenEstimator());
     final ItemRouter items = new ItemRouter(router, ModelTokens.of("gpt-5"));
     assertThat(
             Corpus.differences("items", in -> result("items", items.rewrite(in.list("items"), 0))))
@@ -251,13 +249,13 @@ class TransformParityTest {
   }
 
   private static Json.Obj routed(final Json.Obj in) {
+    return routed(in, Models.NONE);
+  }
+
+  static Json.Obj routed(final Json.Obj in, final Models models) {
     final String text = in.text("input");
     final ContentRouter.Routed routed =
-        new ContentRouter(
-                in.isTrue("marker"),
-                in.isTrue("grouped"),
-                ProseCompressor.NONE,
-                new TokenEstimator())
+        new ContentRouter(in.isTrue("marker"), in.isTrue("grouped"), models, new TokenEstimator())
             .compress(text, in.text("query"), bias(in));
     final Map<String, Json> originals = new TreeMap<>();
     routed

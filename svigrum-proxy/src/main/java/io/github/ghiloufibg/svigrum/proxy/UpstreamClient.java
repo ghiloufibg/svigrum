@@ -15,6 +15,12 @@ public final class UpstreamClient implements AutoCloseable {
   private final HttpClient client;
 
   public UpstreamClient(final Settings settings, final Duration connectTimeout) {
+    client = client(settings, connectTimeout, HttpClient.Redirect.NEVER);
+  }
+
+  /** A client that uses the corporate network settings. */
+  public static HttpClient client(
+      final Settings settings, final Duration connectTimeout, final HttpClient.Redirect redirects) {
     // The JDK refuses proxy passwords over CONNECT unless these lists are cleared.
     System.setProperty("jdk.http.auth.tunneling.disabledSchemes", "");
     System.setProperty("jdk.http.auth.proxying.disabledSchemes", "");
@@ -24,9 +30,9 @@ public final class UpstreamClient implements AutoCloseable {
             .proxy(network)
             .sslContext(TlsTrust.context(settings))
             .connectTimeout(connectTimeout)
-            .followRedirects(HttpClient.Redirect.NEVER);
+            .followRedirects(redirects);
     network.authenticator().ifPresent(builder::authenticator);
-    this.client = builder.build();
+    return builder.build();
   }
 
   public HttpResponse<InputStream> send(final HttpRequest request) {

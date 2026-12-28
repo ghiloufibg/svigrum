@@ -194,7 +194,7 @@ public final class MessageRouter {
               || isFile(message, text, index)
               || tokens.count(text) < MIN_TOKENS
               || (role.equals("tool") && TextRouter.isError(text, false))
-              || (isAnalysis && ContentDetector.detectUnwrapped(text).is(ContentType.SOURCE_CODE))
+              || (isAnalysis && router.detect(text).is(ContentType.SOURCE_CODE))
               || Markers.maybePresent(text);
       return isProtected
           ? Optional.empty()
@@ -207,14 +207,14 @@ public final class MessageRouter {
         case "tool" -> isFile(calls.get(message.text("tool_call_id")), text);
         case "user" -> {
           final String command = commandBefore(index);
-          yield ShellCommands.readsFile(command) && FileOutputs.mustStay(text, command);
+          yield ShellCommands.readsFile(command) && FileOutputs.mustStay(text, command, router);
         }
         default -> false;
       };
     }
 
-    private static boolean isFile(final ToolCalls.Call call, final String text) {
-      return call.readsFile() && FileOutputs.mustStay(text, call.command());
+    private boolean isFile(final ToolCalls.Call call, final String text) {
+      return call.readsFile() && FileOutputs.mustStay(text, call.command(), router);
     }
 
     /** The folded output, the output itself if it must stay, or nothing if neither applies. */
@@ -395,7 +395,7 @@ public final class MessageRouter {
       }
     }
 
-    private static boolean mustNotChange(final ToolCalls.Call call, final String text) {
+    private boolean mustNotChange(final ToolCalls.Call call, final String text) {
       return ToolNames.isVerbatim(call.name()) || isFile(call, text);
     }
 

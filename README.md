@@ -43,6 +43,11 @@ svigrum mcp install      # lets the agent call compress, retrieve and stats itse
 | `SVIGRUM_OUTPUT_SHAPER=1` | Asks the model for shorter answers. Off by default |
 | `SVIGRUM_VERBOSITY_LEVEL` | How short, from 1 to 4 (default 3) |
 | `SVIGRUM_OUTPUT_HOLDOUT` | Share of conversations that are left alone, such as `0.1`. `output-savings` needs it to compare |
+| `SVIGRUM_DETECT_BACKEND` | `magika` recognizes content with a small model (default on Linux and macOS), `regex` with rules (default on Windows) |
+| `SVIGRUM_OFFLINE=1` or `HF_HUB_OFFLINE=1` | Downloads nothing. Models that are already in `~/.svigrum/models` are still used |
+| `ORT_DYLIB_PATH` | Your own copy of the ONNX Runtime library (1.17 or later) |
+| `ORT_STRATEGY=system` | Uses the ONNX Runtime library installed on the system |
+| `SVIGRUM_PACKAGES_URL` | A mirror of `https://files.pythonhosted.org`, where ONNX Runtime and Magika come from |
 | `SVIGRUM_STATELESS=1` | Records no figures |
 | `OPENAI_TARGET_API_URL`, `ANTHROPIC_TARGET_API_URL` | Upstreams |
 | `GITHUB_COPILOT_API_URL`, `GITHUB_COPILOT_ENTERPRISE_URL` | Model host for subscriptions, when GitHub's own answer is not the right one |
@@ -56,6 +61,12 @@ Each `SVIGRUM_` variable also works with Headroom's `HEADROOM_` prefix, and can 
 The proxy records figures about each request in `~/.svigrum/requests`, for a year: time, model, token counts, compression time, the compressors used, and a hash that identifies the conversation. It never records what was asked or answered, and sends nothing anywhere. `svigrum savings --reset` deletes them.
 
 A program on the same machine can change the three output settings while the proxy runs, with a JSON object such as `{"SVIGRUM_OUTPUT_SHAPER": "1"}` sent to `POST /admin/runtime-env`. Conversations that have begun keep what they began with.
+
+## Models
+
+The first tool output that needs it starts the download of [ONNX Runtime](https://github.com/microsoft/onnxruntime) 1.26.0 and Google's [Magika](https://github.com/google/magika) model, about 30 MB together, into `~/.svigrum/models`. Every file must match a checksum that is built in, at each start. Requests never wait for a download: until the models are there, and if they cannot be had, rules are used instead. ONNX Runtime's own telemetry is switched off.
+
+For a machine without access to the internet, copy `~/.svigrum/models` from another one with the same system.
 
 ## Build
 

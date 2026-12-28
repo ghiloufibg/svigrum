@@ -8,6 +8,7 @@ import io.github.ghiloufibg.svigrum.core.json.JsonReader;
 import io.github.ghiloufibg.svigrum.core.json.JsonWriter;
 import io.github.ghiloufibg.svigrum.metrics.RequestLog;
 import io.github.ghiloufibg.svigrum.metrics.RequestRecord;
+import io.github.ghiloufibg.svigrum.transforms.Models;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -36,7 +37,7 @@ class McpServerTest {
   @BeforeEach
   void openTools() {
     proxy = new ProxyLink(UNUSED_PORT);
-    tools = new Tools(proxy, Optional.of(new RequestLog(home)));
+    tools = new Tools(proxy, Optional.of(new RequestLog(home)), Models.NONE);
   }
 
   @AfterEach

@@ -313,6 +313,21 @@ def route(rng):
     }
 
 
+def magika(rng):
+    """Detection and routing with the model as the first detector."""
+    from headroom.transforms import content_router
+
+    os.environ["HEADROOM_DETECT_BACKEND"] = "rust"
+    try:
+        arguments, output = route(rng)
+        kind = described(content_router._detect_content(arguments["input"]))
+    finally:
+        os.environ["HEADROOM_DETECT_BACKEND"] = "python"
+    if content_router._detect_native_unhealthy or content_router._detect_panic_warned:
+        raise RuntimeError("The model could not be used")
+    return arguments, {"kind": kind, **output}
+
+
 def tokens(rng):
     import tiktoken
 
@@ -472,6 +487,7 @@ GENERATORS = {
     "diff": diff,
     "items": items,
     "log": log,
+    "magika": magika,
     "messages": messages,
     "outputs": outputs,
     "parts": parts,

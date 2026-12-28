@@ -10,6 +10,16 @@ Licensed under the Apache License, Version 2.0
 
 Files ported from Headroom name their original source file in a header.
 
+Magika
+Magika.java follows the crate magika 1.1.0 (https://github.com/google/magika).
+Copyright 2024 Google LLC
+Licensed under the Apache License, Version 2.0
+
+unidiff
+UnifiedDiff.java follows unidiff 0.4.1 (https://github.com/messense/unidiff-rs), under the MIT
+License, whose text is below.
+Copyright (c) 2017 messense
+
 miniz_oxide
 DeflateSize.java is ported from miniz_oxide 0.9.1 (https://github.com/Frommi/miniz_oxide).
 MIT License

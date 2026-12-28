@@ -10,8 +10,8 @@ crates/headroom-core/src/compression_policy.rs	Per-auth-mode compression policy 
 crates/headroom-core/src/hf_cache.rs	The HuggingFace hub cache, located and read the way Python's `huggingface_hub` does, so the Rust loaders (the relevan...	rust	svigrum-kompress	M8	todo
 crates/headroom-core/src/hf_pins.rs	Immutable HuggingFace revisions for the artifacts Headroom ships against.	rust	svigrum-kompress	M8	todo
 crates/headroom-core/src/lib.rs	headroom-core: foundation crate for the Rust port of Headroom.	rust	svigrum-core	M1	todo
-crates/headroom-core/src/offline.rs	Air-gap / no-egress master switch (`HEADROOM_OFFLINE`) — Rust half.	rust	svigrum-kompress	M8	todo
-crates/headroom-core/src/onnx_cpu.rs	Shared CPU-capability guard for the precompiled ONNX Runtime binary.	rust	svigrum-kompress	M8	todo
+crates/headroom-core/src/offline.rs	Air-gap / no-egress master switch (`HEADROOM_OFFLINE`) — Rust half.	rust	svigrum-kompress	M8	replaced: LocalModels
+crates/headroom-core/src/onnx_cpu.rs	Shared CPU-capability guard for the precompiled ONNX Runtime binary.	rust	svigrum-kompress	M8	excluded?: the native executable needs the same CPU features itself
 crates/headroom-core/src/relevance/base.rs	Base trait and types for relevance scoring.	rust	svigrum-compressors	M7	todo
 crates/headroom-core/src/relevance/bm25.rs	BM25 keyword relevance scorer.	rust	svigrum-compressors	M7	ported
 crates/headroom-core/src/relevance/embedding.rs	Embedding-based relevance scorer using `fastembed-rs`.	rust	-	-	excluded?: SmartCrusher's default scorer never loads it
@@ -31,12 +31,12 @@ crates/headroom-core/src/transforms/adaptive_sizer.rs	Adaptive compression sizin
 crates/headroom-core/src/transforms/anchor_selector.rs	Dynamic anchor selection for array compression.	rust	svigrum-compressors	M7	todo
 crates/headroom-core/src/transforms/code_compressor.rs	CodeCompressor — Rust port of `headroom.transforms.code_compressor`.	rust	-	after 1.0	excluded?: stretch goal (PROJECT.md)
 crates/headroom-core/src/transforms/content_detector.rs	Content type detection for multi-format compression.	rust	svigrum-transforms	M5	ported
-crates/headroom-core/src/transforms/detection.rs	Stage-3d ContentRouter detection chain.	rust	svigrum-transforms	M5	todo
+crates/headroom-core/src/transforms/detection.rs	Stage-3d ContentRouter detection chain.	rust	svigrum-transforms	M5	ported
 crates/headroom-core/src/transforms/diff_compressor.rs	Unified-diff compressor — Rust port of `headroom.transforms.diff_compressor`.	rust	svigrum-compressors	M7	ported
 crates/headroom-core/src/transforms/kompress.rs	Kompress — Rust port of `headroom.transforms.kompress_compressor`.	rust	svigrum-kompress	M8	todo
 crates/headroom-core/src/transforms/live_zone.rs	Live-zone block dispatcher — Phase B.	rust	svigrum-transforms	M5	replaced: SentMessages
 crates/headroom-core/src/transforms/log_compressor.rs	Log/build-output compressor — Rust port of `headroom.transforms.log_compressor`.	rust	svigrum-compressors	M7	ported
-crates/headroom-core/src/transforms/magika_detector.rs	Magika-based content detection (Stage 3d Tier 1).	rust	svigrum-kompress	M8	todo
+crates/headroom-core/src/transforms/magika_detector.rs	Magika-based content detection (Stage 3d Tier 1).	rust	svigrum-kompress	M8	ported
 crates/headroom-core/src/transforms/mod.rs	Compression transforms — Rust ports of `headroom.transforms.*`.	rust	svigrum-transforms	M5	ported
 crates/headroom-core/src/transforms/pipeline/config.rs	Pipeline configuration — TOML-backed defaults plus runtime overrides.	rust	svigrum-transforms	M5	excluded?: the proxy does not call it; what it duplicates is ported from Python
 crates/headroom-core/src/transforms/pipeline/mod.rs	Compression pipeline — formal orchestrator for reformat + bloat-gated CCR offload.	rust	svigrum-transforms	M5	excluded?: the proxy does not call it; what it duplicates is ported from Python
@@ -92,9 +92,9 @@ crates/headroom-core/src/transforms/tag_protector.rs	Tag protection — keep cus
 crates/headroom-core/src/transforms/text_crusher/config.rs	TextCrusher configuration (Phase 2, #1171).	rust	svigrum-compressors	M7	ported
 crates/headroom-core/src/transforms/text_crusher/crusher.rs	TextCrusher: fast deterministic extractive prose compressor (Phase 2, #1171).	rust	svigrum-compressors	M7	ported
 crates/headroom-core/src/transforms/text_crusher/mod.rs	TextCrusher — fast deterministic extractive prose compressor (Phase 2, #1171).	rust	svigrum-compressors	M7	ported
-crates/headroom-core/src/transforms/unidiff_detector.rs	Unidiff-based diff detection (Stage 3d Tier 2).	rust	svigrum-compressors	M7	todo
+crates/headroom-core/src/transforms/unidiff_detector.rs	Unidiff-based diff detection (Stage 3d Tier 2).	rust	svigrum-compressors	M7	ported
 headroom/__init__.py	Headroom - The Context Optimization Layer for LLM Applications.	1/2	svigrum-core	M1	todo
-headroom/_ort.py	Pin the ONNX Runtime dylib for the Rust core.	6/6	svigrum-kompress	M8	todo
+headroom/_ort.py	Pin the ONNX Runtime dylib for the Rust core.	6/6	svigrum-kompress	M8	replaced: LocalModels
 headroom/_version.py	Package version metadata.	5/9	svigrum-core	M1	todo
 headroom/agent_savings.py	Shared token-savings profiles for coding agents.	6/8	svigrum-transforms	M5	ported
 headroom/cache/backends/sqlite.py	SQLite storage backend for CompressionStore.	16/25	svigrum-ccr	M6	replaced: StoreFile, without a native driver
@@ -126,7 +126,7 @@ headroom/cli/port_discovery.py	Resolve which local port the Headroom proxy is (o
 headroom/cli/proxy.py	Proxy server CLI commands.	10/14	svigrum-cli	M3	todo
 headroom/cli/savings.py	CLI: show durable compression savings over time.	not traced	svigrum-cli	M9	replaced: SavingsCommand
 headroom/cli/wrap.py	Wrap CLI commands to run through Headroom proxy.	2/259	svigrum-copilot	M3-M4	todo: only the Copilot commands
-headroom/compression/detector.py	ML-based content type detection using Google's Magika.	2/11	svigrum-transforms	M5	todo
+headroom/compression/detector.py	ML-based content type detection using Google's Magika.	2/11	svigrum-transforms	M5	excluded?: only preloads a Python copy of the model
 headroom/config.py	Configuration models for Headroom SDK.	9/14	svigrum-core	M1	todo
 headroom/copilot_auth.py	GitHub Copilot OAuth discovery and API-token exchange helpers.	15/94	svigrum-copilot	M4	todo
 headroom/copilot_linux_secret.py	Linux secret-service lookup helpers for GitHub Copilot CLI auth.	not traced	svigrum-copilot	after 1.0	excluded?: OS secret stores; the login file and variables cover 1.0
@@ -142,8 +142,8 @@ headroom/memory/storage_router.py	Per-project memory storage routing.	8/16	-	-	e
 headroom/models/ml_models.py	Centralized registry for ML model instances.	4/22	svigrum-kompress	M8	todo
 headroom/observability/metrics.py	OpenTelemetry-backed operational metrics for Headroom.	15/32	svigrum-metrics	M9	excluded?: sends metrics to a collector
 headroom/observability/tracing.py	OTEL tracing helpers for Headroom and Langfuse.	7/14	-	-	excluded?: telemetry is out of scope (PROJECT.md)
-headroom/offline.py	Air-gap / no-egress master switch (``HEADROOM_OFFLINE``).	5/9	svigrum-kompress	M8	todo
-headroom/onnx_runtime.py	ONNX Runtime helpers for long-running Headroom processes.	2/10	svigrum-kompress	M8	todo
+headroom/offline.py	Air-gap / no-egress master switch (``HEADROOM_OFFLINE``).	5/9	svigrum-kompress	M8	replaced: LocalModels
+headroom/onnx_runtime.py	ONNX Runtime helpers for long-running Headroom processes.	2/10	svigrum-kompress	M8	replaced: LocalModels
 headroom/parser.py	Message parsing utilities for Headroom SDK.	8/10	svigrum-core	M1	todo
 headroom/paths.py	Canonical filesystem contract for Headroom.	18/35	svigrum-core	M1	todo
 headroom/perf/analyzer.py	Analyze headroom proxy logs for performance insights.	19/24	svigrum-metrics	M9	replaced: Latency

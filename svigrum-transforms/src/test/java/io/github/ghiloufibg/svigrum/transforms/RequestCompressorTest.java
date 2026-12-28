@@ -41,7 +41,7 @@ class RequestCompressorTest {
       };
 
   private RequestCompressor compressor(final CompressionMode mode) {
-    return compressor(mode, RequestCompressor.routers(mode, ProseCompressor.NONE));
+    return compressor(mode, RequestCompressor.routers(mode, Models.NONE));
   }
 
   private RequestCompressor compressor(
@@ -245,7 +245,7 @@ class RequestCompressorTest {
   @Test
   void a_failure_keeps_what_was_already_compressed() {
     final RequestCompressor.Step real =
-        RequestCompressor.routers(CompressionMode.CACHE, ProseCompressor.NONE);
+        RequestCompressor.routers(CompressionMode.CACHE, Models.NONE);
     final RequestCompressor.Step fragile =
         (format, messages, start, canRetrieve, tokens) -> {
           if (messages.size() > 3) {

@@ -177,11 +177,11 @@ One compressor per session, each merged only when its corpus is green. Order: hi
 
 ## M8: ML detection and Kompress
 
-- [ ] ONNX Runtime loading: download, `ORT_DYLIB_PATH`, system library, and its own telemetry disabled
+- [x] ONNX Runtime loading: download, `ORT_DYLIB_PATH`, system library, and its own telemetry disabled
 - [ ] Model download and cache: pinned revisions, checksums, corporate proxy, mirror, offline mode
 - [ ] Tokenizer in Java, with token-ID parity
 - [ ] Kompress inference, gates and TextCrusher fallback
-- [ ] Magika detection: default on Linux and macOS, opt-in on Windows (D5), with the regex detector as fallback
+- [x] Magika detection: default on Linux and macOS, opt-in on Windows (D5), with the regex detector as fallback
 
 **Exit gate**
 - Token IDs match the reference tokenizer on the whole corpus.

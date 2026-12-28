@@ -117,9 +117,31 @@ public final class ContentDetector {
   private ContentDetector() {}
 
   /** Looks through the tags in which an agent may have wrapped the output of a command. */
-  public static Detection detectUnwrapped(final String content) {
+  public static Detection detectUnwrapped(final String content, final Models.KindModel model) {
     final String body = withoutEnvelope(content);
-    return gitStatus(body).orElseGet(() -> detect(body));
+    return gitStatus(body)
+        .or(() -> model.kind(body).map(kind -> checked(body, kind)))
+        .orElseGet(() -> detect(body));
+  }
+
+  /** Corrects what the model is known to confuse. */
+  private static Detection checked(final String body, final ContentType kind) {
+    final Detection found =
+        Detection.of(
+            kind == ContentType.PLAIN_TEXT && UnifiedDiff.matches(body)
+                ? ContentType.GIT_DIFF
+                : kind,
+            1);
+    return switch (found.type()) {
+      case HTML -> log(body).or(() -> search(body)).orElse(found);
+      case SOURCE_CODE ->
+          ConfigDetector.detect(body).filter(config -> config.confidence() >= 0.7).orElse(found);
+      case PLAIN_TEXT -> {
+        final Detection guess = detect(body);
+        yield guess.is(ContentType.PLAIN_TEXT) ? found : guess;
+      }
+      default -> found;
+    };
   }
 
   static String withoutEnvelope(final String content) {

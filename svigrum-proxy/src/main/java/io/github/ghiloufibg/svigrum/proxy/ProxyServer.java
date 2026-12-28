@@ -15,9 +15,11 @@ import io.github.ghiloufibg.svigrum.core.Version;
 import io.github.ghiloufibg.svigrum.core.json.Json;
 import io.github.ghiloufibg.svigrum.core.json.JsonReader;
 import io.github.ghiloufibg.svigrum.core.json.JsonWriter;
+import io.github.ghiloufibg.svigrum.kompress.LocalModels;
 import io.github.ghiloufibg.svigrum.metrics.RequestLog;
 import io.github.ghiloufibg.svigrum.policy.AuthClassifier;
 import io.github.ghiloufibg.svigrum.policy.AuthMode;
+import io.github.ghiloufibg.svigrum.transforms.Models;
 import java.io.FilterInputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -50,6 +52,7 @@ public final class ProxyServer implements AutoCloseable {
   private static final List<String> BYPASS = List.of("X-Svigrum-Bypass", "X-Headroom-Bypass");
   private static final Set<String> READABLE = Set.of("identity", "gzip");
   private static final long NO_BODY = -1;
+  private static final Duration DOWNLOAD_TIMEOUT = Duration.ofSeconds(10);
   private static final long CHUNKED = 0;
 
   private final ProxyConfig config;
@@ -69,7 +72,8 @@ public final class ProxyServer implements AutoCloseable {
     this.auth = auth;
     this.config = config;
     this.steering = new SteeringSettings(settings);
-    this.compression = new Compression(config.compression(), new Steerer(steering), stats);
+    this.compression =
+        new Compression(config.compression(), models(settings), new Steerer(steering), stats);
     this.requestLog =
         settings.isOn("STATELESS")
             ? Optional.empty()
@@ -79,6 +83,13 @@ public final class ProxyServer implements AutoCloseable {
     this.threads = Executors.newVirtualThreadPerTaskExecutor();
     server.setExecutor(threads);
     server.createContext("/", this::handle);
+  }
+
+  /** The models that these settings allow. */
+  public static Models models(final Settings settings) {
+    return LocalModels.open(
+        settings,
+        () -> UpstreamClient.client(settings, DOWNLOAD_TIMEOUT, HttpClient.Redirect.NORMAL));
   }
 
   public static ProxyServer start(final ProxyConfig config, final Settings settings) {

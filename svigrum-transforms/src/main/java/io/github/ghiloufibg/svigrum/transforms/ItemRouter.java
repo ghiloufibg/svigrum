@@ -88,9 +88,10 @@ public final class ItemRouter {
         : item;
   }
 
-  private static boolean mustNotChange(final ToolCalls.Call call, final Json.Obj item) {
+  private boolean mustNotChange(final ToolCalls.Call call, final Json.Obj item) {
     return call.isVerbatim()
-        || (call.readsFile() && FileOutputs.mustStay(allText(item.get("output")), call.command()));
+        || (call.readsFile()
+            && FileOutputs.mustStay(allText(item.get("output")), call.command(), router));
   }
 
   private static String allText(final Json output) {
@@ -149,7 +150,7 @@ public final class ItemRouter {
         (original, routed) -> tokens.count(routed.text()) < tokens.count(original));
   }
 
-  private static List<Json> withoutRepetition(
+  private List<Json> withoutRepetition(
       final List<Json> originals,
       final List<Json> items,
       final int start,

@@ -12,7 +12,7 @@ import io.github.ghiloufibg.svigrum.metrics.Conversation;
 import io.github.ghiloufibg.svigrum.metrics.RequestRecord;
 import io.github.ghiloufibg.svigrum.policy.AuthMode;
 import io.github.ghiloufibg.svigrum.policy.CompressionPolicy;
-import io.github.ghiloufibg.svigrum.transforms.ProseCompressor;
+import io.github.ghiloufibg.svigrum.transforms.Models;
 import io.github.ghiloufibg.svigrum.transforms.RequestCompressor;
 import java.time.Clock;
 import java.time.Instant;
@@ -44,9 +44,15 @@ final class Compression implements AutoCloseable {
   private final RetrievalLoop retrievals;
   private final RequestCompressor compressor;
   private final Steerer steerer;
+  private final Models models;
   private final ProxyStats stats;
 
-  Compression(final CompressionConfig config, final Steerer steerer, final ProxyStats stats) {
+  Compression(
+      final CompressionConfig config,
+      final Models models,
+      final Steerer steerer,
+      final ProxyStats stats) {
+    this.models = models;
     this.steerer = steerer;
     this.config = config;
     this.stats = stats;
@@ -58,8 +64,7 @@ final class Compression implements AutoCloseable {
             config.file().map(StoreFile::new));
     retrievals = new RetrievalLoop(store);
     compressor =
-        new RequestCompressor(
-            config.mode(), RequestCompressor.Limits.DEFAULT, ProseCompressor.NONE, store);
+        new RequestCompressor(config.mode(), RequestCompressor.Limits.DEFAULT, models, store);
   }
 
   OriginalStore store() {
@@ -73,6 +78,7 @@ final class Compression implements AutoCloseable {
   @Override
   public void close() {
     compressor.close();
+    models.close();
   }
 
   /** Returns nothing if the request has to be sent as it is. */

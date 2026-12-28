@@ -8,7 +8,7 @@ import io.github.ghiloufibg.svigrum.core.json.JsonWriter;
 import io.github.ghiloufibg.svigrum.metrics.RequestLog;
 import io.github.ghiloufibg.svigrum.metrics.RequestRecord;
 import io.github.ghiloufibg.svigrum.transforms.CompressionMode;
-import io.github.ghiloufibg.svigrum.transforms.ProseCompressor;
+import io.github.ghiloufibg.svigrum.transforms.Models;
 import io.github.ghiloufibg.svigrum.transforms.RequestCompressor;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -59,9 +59,8 @@ public final class Tools implements AutoCloseable {
   private final OriginalStore store =
       new OriginalStore(
           LIFETIME, OriginalStore.DEFAULT_ENTRIES, Clock.systemUTC(), Optional.empty());
-  private final RequestCompressor compressor =
-      new RequestCompressor(
-          CompressionMode.TOKEN, RequestCompressor.Limits.DEFAULT, ProseCompressor.NONE, store);
+  private final Models models;
+  private final RequestCompressor compressor;
   private final ProxyLink proxy;
   private final Optional<RequestLog> log;
   private int calls;
@@ -71,7 +70,11 @@ public final class Tools implements AutoCloseable {
   /**
    * @param log where savings are recorded, if anywhere
    */
-  public Tools(final ProxyLink proxy, final Optional<RequestLog> log) {
+  public Tools(final ProxyLink proxy, final Optional<RequestLog> log, final Models models) {
+    this.models = models;
+    compressor =
+        new RequestCompressor(
+            CompressionMode.TOKEN, RequestCompressor.Limits.DEFAULT, models, store);
     this.proxy = proxy;
     this.log = log;
   }
@@ -101,6 +104,7 @@ public final class Tools implements AutoCloseable {
   @Override
   public void close() {
     compressor.close();
+    models.close();
   }
 
   /** Returns nothing if there is no such tool. */

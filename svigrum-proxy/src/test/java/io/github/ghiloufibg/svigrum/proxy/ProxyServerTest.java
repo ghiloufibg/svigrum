@@ -31,7 +31,14 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 class ProxyServerTest {
   private static final Settings SETTINGS =
-      Settings.of(Map.of("SVIGRUM_MAX_BODY_MB", "1", "SVIGRUM_STATELESS", "1"));
+      Settings.of(
+          Map.of(
+              "SVIGRUM_MAX_BODY_MB",
+              "1",
+              "SVIGRUM_STATELESS",
+              "1",
+              "SVIGRUM_DETECT_BACKEND",
+              "regex"));
 
   private final HttpClient client = HttpClient.newHttpClient();
   private FakeProvider provider;

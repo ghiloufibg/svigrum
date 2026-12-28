@@ -1,0 +1,105 @@
+package io.github.ghiloufibg.svigrum.kompress;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import io.github.ghiloufibg.svigrum.core.Settings;
+import io.github.ghiloufibg.svigrum.core.SvigrumCompressionException;
+import io.github.ghiloufibg.svigrum.transforms.Models;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.atomic.AtomicInteger;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+class LocalModelsTest {
+  @TempDir private Path folder;
+
+  @Test
+  void the_detector_depends_on_the_system_and_can_be_chosen() {
+    final boolean isWindows = System.getProperty("os.name").startsWith("Windows");
+    assertThat(LocalModels.usesMagika(Settings.of(Map.of()))).isEqualTo(!isWindows);
+    for (final String name : new String[] {"magika", "rust", " RUST "}) {
+      assertThat(LocalModels.usesMagika(Settings.of(Map.of("HEADROOM_DETECT_BACKEND", name))))
+          .isTrue();
+    }
+    assertThat(LocalModels.usesMagika(Settings.of(Map.of("SVIGRUM_DETECT_BACKEND", "regex"))))
+        .isFalse();
+  }
+
+  @Test
+  void downloads_can_be_switched_off() {
+    assertThat(LocalModels.isOffline(Settings.of(Map.of()))).isFalse();
+    assertThat(LocalModels.isOffline(Settings.of(Map.of("SVIGRUM_OFFLINE", "1")))).isTrue();
+    assertThat(LocalModels.isOffline(Settings.of(Map.of("HF_HUB_OFFLINE", "TRUE")))).isTrue();
+  }
+
+  @Test
+  void the_runtime_fits_the_system() {
+    final URI mirror = URI.create("https://mirror.example/");
+    assertThat(ModelFile.runtime(mirror, "Windows 11", "amd64").orElseThrow().name())
+        .endsWith("onnxruntime.dll");
+    assertThat(ModelFile.runtime(mirror, "Mac OS X", "aarch64").orElseThrow().source())
+        .hasHost("mirror.example")
+        .asString()
+        .endsWith("arm64.whl");
+    assertThat(ModelFile.runtime(mirror, "Linux", "x86_64")).isPresent();
+    assertThat(ModelFile.runtime(mirror, "Mac OS X", "x86_64")).isEmpty();
+  }
+
+  @Test
+  void a_library_that_is_none_is_refused() throws Exception {
+    final Path fake = Files.writeString(folder.resolve("library"), "not a library");
+    assertThatThrownBy(() -> OnnxRuntime.load(fake))
+        .isInstanceOf(SvigrumCompressionException.class)
+        .hasMessageContaining("library");
+  }
+
+  @Test
+  void a_model_that_cannot_be_loaded_is_tried_once_and_does_no_harm() throws Exception {
+    final AtomicInteger attempts = new AtomicInteger();
+    final Settings settings =
+        Settings.of(Map.of("SVIGRUM_HOME", folder.toString(), "SVIGRUM_DETECT_BACKEND", "magika"));
+    try (Models models =
+        LocalModels.open(
+            settings,
+            () -> {
+              attempts.incrementAndGet();
+              throw new SvigrumCompressionException("no network");
+            })) {
+      assertThat(attempts).hasValue(0);
+      for (int i = 0; i < 100; i++) {
+        assertThat(models.kinds().kind("text")).isEmpty();
+        Thread.sleep(5);
+      }
+    }
+    assertThat(attempts).hasValue(1);
+  }
+
+  @Test
+  void loading_happens_in_the_background() throws Exception {
+    final CountDownLatch gate = new CountDownLatch(1);
+    try (Lazy<HttpClient> lazy =
+        new Lazy<>(
+            "test",
+            () -> {
+              try {
+                gate.await();
+              } catch (final InterruptedException e) {
+                throw new IllegalStateException(e);
+              }
+              return HttpClient.newHttpClient();
+            })) {
+      assertThat(lazy.get()).isEmpty();
+      gate.countDown();
+      while (lazy.get().isEmpty()) {
+        Thread.sleep(1);
+      }
+      assertThat(lazy.get()).isPresent();
+    }
+  }
+}
