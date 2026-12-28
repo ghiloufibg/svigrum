@@ -168,7 +168,7 @@ One compressor per session, each merged only when its corpus is green. Order: hi
 - [x] SearchCompressor
 - [x] DiffCompressor
 - [x] TextCrusher
-- [ ] Tabular and structured-config compressors
+- [x] Tabular and structured-config compressors
 
 **Exit gate**
 - Output is byte-identical to Headroom's on the whole deterministic corpus, or the difference is listed in the README with its reason.

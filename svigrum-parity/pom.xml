@@ -17,6 +17,11 @@
     </dependency>
     <dependency>
       <groupId>${project.groupId}</groupId>
+      <artifactId>svigrum-transforms</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>${project.groupId}</groupId>
       <artifactId>svigrum-core</artifactId>
       <scope>test</scope>
     </dependency>

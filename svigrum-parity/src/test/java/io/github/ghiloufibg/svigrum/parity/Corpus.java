@@ -15,13 +15,13 @@ import java.util.function.Function;
 import java.util.zip.GZIPInputStream;
 
 /** The recorded answers of Headroom, made by {@code generate.py}. */
-final class Corpus {
+public final class Corpus {
   private static final Path FOLDER = Path.of(System.getProperty("svigrum.corpus", "corpus"));
 
   private Corpus() {}
 
   /** Runs our code on every case and returns the cases whose output differs. */
-  static List<String> differences(final String name, final Function<Json.Obj, Json.Obj> ours)
+  public static List<String> differences(final String name, final Function<Json.Obj, Json.Obj> ours)
       throws IOException {
     final List<String> differences = new ArrayList<>();
     try (BufferedReader reader =

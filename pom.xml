@@ -11,6 +11,7 @@
     <module>svigrum-core</module>
     <module>svigrum-policy</module>
     <module>svigrum-compressors</module>
+    <module>svigrum-transforms</module>
     <module>svigrum-kompress</module>
     <module>svigrum-parity</module>
     <module>svigrum-testkit</module>
@@ -46,6 +47,11 @@
       <dependency>
         <groupId>${project.groupId}</groupId>
         <artifactId>svigrum-compressors</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>${project.groupId}</groupId>
+        <artifactId>svigrum-transforms</artifactId>
         <version>${project.version}</version>
       </dependency>
       <dependency>

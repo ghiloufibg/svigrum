@@ -8,6 +8,7 @@ Needs `pip install headroom-ai==0.46.0`. The same arguments always give the same
 import argparse
 import gzip
 import json
+import os
 import pathlib
 import random
 import re
@@ -15,6 +16,7 @@ import re
 import corpus_json
 import corpus_logs
 import corpus_search
+import corpus_texts
 
 VERSION = "0.46.0"
 
@@ -87,7 +89,124 @@ def crush(rng):
     }, {"text": result.compressed, "originals": {key: crusher.ccr_get(key) for key in keys}}
 
 
-GENERATORS = {"crush": crush, "log": log, "search": search, "diff": diff, "text": text}
+def described(detection):
+    return [detection.content_type.value, round(detection.confidence, 9)]
+
+
+def content(rng):
+    """Everything that depends on one text and nothing else."""
+    from headroom.tokenizers.estimator import EstimatingTokenCounter
+    from headroom.transforms import content_detector, content_router
+    from headroom.transforms import cross_turn_dedup, dense_line_elider, mixed_content  # noqa: F401
+    from headroom.transforms.error_detection import content_has_strong_error_indicators
+    from headroom.transforms.lossless_compaction import compact_lossless
+    from headroom.transforms.tag_protector import protect_tags, restore_tags
+
+    text = corpus_texts.text(rng)
+    cleaned, tags = protect_tags(text)
+    kinds = ["search", "paths", "log", "diff", "text", "config"]
+    dense, count = dense_line_elider.elide_dense_lines(text)
+    return {"input": text}, {
+        "regex": described(content_detector.detect_content_type(text)),
+        "unwrapped": described(content_router._detect_content(text)),
+        "folds": [compact_lossless(text, kind) for kind in kinds]
+        + [compact_lossless(text, "paths", listing=True)],
+        "mixed": mixed_content.is_mixed_content(text),
+        "sections": [
+            [s.content_type.value, s.language, s.start_line, s.end_line, s.content]
+            for s in mixed_content.split_into_sections(text)
+        ],
+        "tokens": EstimatingTokenCounter().count_text(text),
+        "json": [list(span) for span in content_router._protected_json_spans(text)],
+        "cleaned": cleaned,
+        "restored": restore_tags(cleaned[::-1] + cleaned, tags),
+        "dense": [dense, count],
+        "errors": content_has_strong_error_indicators(text),
+    }
+
+
+def _stored():
+    from headroom.cache.compression_store import get_compression_store, reset_compression_store
+
+    reset_compression_store()
+    return get_compression_store()
+
+
+def _originals(store, text):
+    keys = sorted(set(re.findall("(?:<<ccr:|hash=)([0-9a-f]{12,})", text)))
+    return {key: store.retrieve(key).original_content for key in keys}
+
+
+def _file(rng, make, compressor):
+    text, question = make(rng), corpus_json.question(rng)
+    bias = rng.choice([1.0, 1.0, 1.5, 0.5])
+    store = _stored()
+    compressed = compressor().compress(text, question, bias).compressed
+    return {"input": text, "query": question, "bias": bias}, {
+        "text": compressed,
+        "originals": _originals(store, compressed),
+    }
+
+
+def table(rng):
+    from headroom.transforms.tabular_ingest import TabularCompressor
+
+    make = rng.choice([corpus_texts.csv, corpus_texts.markdown, corpus_texts.fixed])
+    return _file(rng, make, TabularCompressor)
+
+
+def config(rng):
+    from headroom.transforms.config_compressor import ConfigCompressor
+
+    make = rng.choice([corpus_texts.toml, corpus_texts.ini, corpus_texts.yaml])
+    return _file(rng, make, ConfigCompressor)
+
+
+def command(rng):
+    from headroom.transforms import content_router as router
+
+    text = corpus_texts.command(rng)
+    return {"input": text}, {
+        "reads": router._is_read_command(text),
+        "searches": router._bash_command_is_search(
+            text, router.ContentRouterConfig().bash_search_commands
+        ),
+        "lists": router._bash_command_lists_files(text),
+    }
+
+
+def passages(rng):
+    from headroom.transforms.cross_turn_dedup import DedupBlock, dedup_blocks
+
+    given = corpus_texts.passages(rng)
+    texts, stats = dedup_blocks([DedupBlock(p["text"], p["message"], p["fixed"]) for p in given])
+    return {"passages": given}, {"texts": [t.text for t in texts], "replaced": stats["spans_folded"]}
+
+
+def parts(rng):
+    from headroom.relevance import BM25Scorer
+    from headroom.transforms.relevance_split import plan_relevance_split
+
+    text = rng.choice([corpus_logs.log, corpus_search.search, corpus_search.prose])(rng)
+    words = [w for w in re.findall("[A-Za-z]+", text) if len(w) > 3] or ["none"]
+    question = rng.choice(["", corpus_search.context(rng), " ".join(rng.choices(words, k=3))])
+    runs = plan_relevance_split(text, question, BM25Scorer(), threshold=0.25, max_records=0)
+    return {"input": text, "query": question}, {"parts": [list(run) for run in runs]}
+
+
+GENERATORS = {
+    "command": command,
+    "config": config,
+    "content": content,
+    "crush": crush,
+    "diff": diff,
+    "log": log,
+    "parts": parts,
+    "passages": passages,
+    "search": search,
+    "table": table,
+    "text": text,
+}
 
 
 def main():
@@ -99,6 +218,7 @@ def main():
     )
     parser.add_argument("names", nargs="*", default=sorted(GENERATORS))
     options = parser.parse_args()
+    os.environ["HEADROOM_DETECT_BACKEND"] = "python"
 
     import importlib.metadata
 

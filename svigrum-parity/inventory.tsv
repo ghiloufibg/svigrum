@@ -30,12 +30,12 @@ crates/headroom-core/src/tokenizer/tiktoken_impl.rs	`tiktoken-rs` adapter implem
 crates/headroom-core/src/transforms/adaptive_sizer.rs	Adaptive compression sizing via information saturation detection.	rust	svigrum-compressors	M7	todo
 crates/headroom-core/src/transforms/anchor_selector.rs	Dynamic anchor selection for array compression.	rust	svigrum-compressors	M7	todo
 crates/headroom-core/src/transforms/code_compressor.rs	CodeCompressor — Rust port of `headroom.transforms.code_compressor`.	rust	-	after 1.0	excluded?: stretch goal (PROJECT.md)
-crates/headroom-core/src/transforms/content_detector.rs	Content type detection for multi-format compression.	rust	svigrum-transforms	M5	todo
+crates/headroom-core/src/transforms/content_detector.rs	Content type detection for multi-format compression.	rust	svigrum-transforms	M5	ported
 crates/headroom-core/src/transforms/detection.rs	Stage-3d ContentRouter detection chain.	rust	svigrum-transforms	M5	todo
-crates/headroom-core/src/transforms/diff_compressor.rs	Unified-diff compressor — Rust port of `headroom.transforms.diff_compressor`.	rust	svigrum-compressors	M7	todo
+crates/headroom-core/src/transforms/diff_compressor.rs	Unified-diff compressor — Rust port of `headroom.transforms.diff_compressor`.	rust	svigrum-compressors	M7	ported
 crates/headroom-core/src/transforms/kompress.rs	Kompress — Rust port of `headroom.transforms.kompress_compressor`.	rust	svigrum-kompress	M8	todo
 crates/headroom-core/src/transforms/live_zone.rs	Live-zone block dispatcher — Phase B.	rust	svigrum-transforms	M5	todo
-crates/headroom-core/src/transforms/log_compressor.rs	Log/build-output compressor — Rust port of `headroom.transforms.log_compressor`.	rust	svigrum-compressors	M7	todo
+crates/headroom-core/src/transforms/log_compressor.rs	Log/build-output compressor — Rust port of `headroom.transforms.log_compressor`.	rust	svigrum-compressors	M7	ported
 crates/headroom-core/src/transforms/magika_detector.rs	Magika-based content detection (Stage 3d Tier 1).	rust	svigrum-kompress	M8	todo
 crates/headroom-core/src/transforms/mod.rs	Compression transforms — Rust ports of `headroom.transforms.*`.	rust	svigrum-transforms	M5	todo
 crates/headroom-core/src/transforms/pipeline/config.rs	Pipeline configuration — TOML-backed defaults plus runtime overrides.	rust	svigrum-transforms	M5	todo
@@ -59,39 +59,39 @@ crates/headroom-core/src/transforms/pipeline/reformats/text_lines.rs	Line splitt
 crates/headroom-core/src/transforms/pipeline/traits.rs	Compression pipeline traits — `Reformat` and `Offload`.	rust	svigrum-transforms	M5	todo
 crates/headroom-core/src/transforms/recommendations.rs	Startup-time loader for `recommendations.toml` (PR-B5).	rust	svigrum-compressors	M7	todo
 crates/headroom-core/src/transforms/safety.rs	Tool-pair atomicity rules for the live-zone-only compression architecture.	rust	svigrum-compressors	M5, M7	todo
-crates/headroom-core/src/transforms/search_compressor.rs	Search-results compressor — Rust port of `headroom.transforms.search_compressor`.	rust	svigrum-compressors	M7	todo
-crates/headroom-core/src/transforms/smart_crusher/analyzer.rs	`SmartAnalyzer` — statistical brain that decides whether and how to crush a JSON array.	rust	svigrum-compressors	M5, M7	todo
-crates/headroom-core/src/transforms/smart_crusher/anchors.rs	Legacy regex-based query anchor extraction.	rust	svigrum-compressors	M5, M7	todo
-crates/headroom-core/src/transforms/smart_crusher/builder.rs	`SmartCrusherBuilder` — explicit composition of the three traits.	rust	svigrum-compressors	M5, M7	todo
-crates/headroom-core/src/transforms/smart_crusher/classifier.rs	JSON array element-type classification.	rust	svigrum-compressors	M5, M7	todo
-crates/headroom-core/src/transforms/smart_crusher/compaction/classifier.rs	Per-cell classification for the compaction pipeline.	rust	svigrum-compressors	M5, M7	todo
-crates/headroom-core/src/transforms/smart_crusher/compaction/compactor.rs	TabularCompactor — array → [`Compaction`] IR.	rust	svigrum-compressors	M5, M7	todo
-crates/headroom-core/src/transforms/smart_crusher/compaction/formatter.rs	Formatter trait + the built-in implementations.	rust	svigrum-compressors	M5, M7	todo
-crates/headroom-core/src/transforms/smart_crusher/compaction/ir.rs	Compaction IR — recursive tree representation for lossless / row-lossy compaction of JSON arrays.	rust	svigrum-compressors	M5, M7	todo
-crates/headroom-core/src/transforms/smart_crusher/compaction/mod.rs	Compaction subsystem — Stage 3c.2 PR2.	rust	svigrum-compressors	M5, M7	todo
-crates/headroom-core/src/transforms/smart_crusher/compaction/unique_keys.rs	Whether parsing JSON text into a `serde_json::Value` loses something.	rust	svigrum-compressors	M5, M7	todo
-crates/headroom-core/src/transforms/smart_crusher/compaction/verify.rs	Strict decoder for [`super::CsvSchemaFormatter`] output.	rust	svigrum-compressors	M5, M7	todo
-crates/headroom-core/src/transforms/smart_crusher/compaction/walker.rs	`DocumentCompactor` — recursive walker that finds compactable spots anywhere in a JSON document and replaces them in ...	rust	svigrum-compressors	M5, M7	todo
-crates/headroom-core/src/transforms/smart_crusher/config.rs	SmartCrusher configuration.	rust	svigrum-compressors	M5, M7	todo
-crates/headroom-core/src/transforms/smart_crusher/constraints.rs	OSS default `Constraint` implementations.	rust	svigrum-compressors	M5, M7	todo
-crates/headroom-core/src/transforms/smart_crusher/crusher.rs	`SmartCrusher` struct — top-level entry point for compression.	rust	svigrum-compressors	M5, M7	todo
-crates/headroom-core/src/transforms/smart_crusher/crushers.rs	Two universal crushers for non-dict-array JSON shapes.	rust	svigrum-compressors	M5, M7	todo
-crates/headroom-core/src/transforms/smart_crusher/error_keywords.rs	Canonical error keyword set for item preservation.	rust	svigrum-compressors	M5, M7	todo
-crates/headroom-core/src/transforms/smart_crusher/field_detect.rs	Statistical detectors for ID-like and score-like fields.	rust	svigrum-compressors	M5, M7	todo
-crates/headroom-core/src/transforms/smart_crusher/hashing.rs	Field-name hashing for cache keys.	rust	svigrum-compressors	M5, M7	todo
-crates/headroom-core/src/transforms/smart_crusher/mod.rs	Smart statistical tool output compression — Rust port of `headroom/transforms/smart_crusher.py`.	rust	svigrum-compressors	M5, M7	todo
-crates/headroom-core/src/transforms/smart_crusher/observer.rs	OSS default `Observer` implementation.	rust	svigrum-compressors	M5, M7	todo
-crates/headroom-core/src/transforms/smart_crusher/orchestration.rs	Index-set orchestration helpers used by every planning method.	rust	svigrum-compressors	M5, M7	todo
-crates/headroom-core/src/transforms/smart_crusher/outliers.rs	Outlier detectors used to mark items as "must preserve" during compression.	rust	svigrum-compressors	M5, M7	todo
-crates/headroom-core/src/transforms/smart_crusher/planning.rs	Strategy-specific compression planning.	rust	svigrum-compressors	M5, M7	todo
-crates/headroom-core/src/transforms/smart_crusher/statistics.rs	Statistical helpers for field characterization.	rust	svigrum-compressors	M5, M7	todo
-crates/headroom-core/src/transforms/smart_crusher/stats_math.rs	Numeric statistics helpers — port of Python's `statistics` module semantics used by `SmartAnalyzer`.	rust	svigrum-compressors	M5, M7	todo
-crates/headroom-core/src/transforms/smart_crusher/traits.rs	Public extension surface for `SmartCrusher` (Stage 3c.2 PR 1).	rust	svigrum-compressors	M5, M7	todo
-crates/headroom-core/src/transforms/smart_crusher/types.rs	Core data types for SmartCrusher.	rust	svigrum-compressors	M5, M7	todo
-crates/headroom-core/src/transforms/tag_protector.rs	Tag protection — keep custom workflow tags out of ML compressors.	rust	svigrum-compressors	M7	todo
-crates/headroom-core/src/transforms/text_crusher/config.rs	TextCrusher configuration (Phase 2, #1171).	rust	svigrum-compressors	M7	todo
-crates/headroom-core/src/transforms/text_crusher/crusher.rs	TextCrusher: fast deterministic extractive prose compressor (Phase 2, #1171).	rust	svigrum-compressors	M7	todo
-crates/headroom-core/src/transforms/text_crusher/mod.rs	TextCrusher — fast deterministic extractive prose compressor (Phase 2, #1171).	rust	svigrum-compressors	M7	todo
+crates/headroom-core/src/transforms/search_compressor.rs	Search-results compressor — Rust port of `headroom.transforms.search_compressor`.	rust	svigrum-compressors	M7	ported
+crates/headroom-core/src/transforms/smart_crusher/analyzer.rs	`SmartAnalyzer` — statistical brain that decides whether and how to crush a JSON array.	rust	svigrum-compressors	M5, M7	ported
+crates/headroom-core/src/transforms/smart_crusher/anchors.rs	Legacy regex-based query anchor extraction.	rust	svigrum-compressors	M5, M7	ported
+crates/headroom-core/src/transforms/smart_crusher/builder.rs	`SmartCrusherBuilder` — explicit composition of the three traits.	rust	svigrum-compressors	M5, M7	ported
+crates/headroom-core/src/transforms/smart_crusher/classifier.rs	JSON array element-type classification.	rust	svigrum-compressors	M5, M7	ported
+crates/headroom-core/src/transforms/smart_crusher/compaction/classifier.rs	Per-cell classification for the compaction pipeline.	rust	svigrum-compressors	M5, M7	ported
+crates/headroom-core/src/transforms/smart_crusher/compaction/compactor.rs	TabularCompactor — array → [`Compaction`] IR.	rust	svigrum-compressors	M5, M7	ported
+crates/headroom-core/src/transforms/smart_crusher/compaction/formatter.rs	Formatter trait + the built-in implementations.	rust	svigrum-compressors	M5, M7	ported
+crates/headroom-core/src/transforms/smart_crusher/compaction/ir.rs	Compaction IR — recursive tree representation for lossless / row-lossy compaction of JSON arrays.	rust	svigrum-compressors	M5, M7	ported
+crates/headroom-core/src/transforms/smart_crusher/compaction/mod.rs	Compaction subsystem — Stage 3c.2 PR2.	rust	svigrum-compressors	M5, M7	ported
+crates/headroom-core/src/transforms/smart_crusher/compaction/unique_keys.rs	Whether parsing JSON text into a `serde_json::Value` loses something.	rust	svigrum-compressors	M5, M7	ported
+crates/headroom-core/src/transforms/smart_crusher/compaction/verify.rs	Strict decoder for [`super::CsvSchemaFormatter`] output.	rust	svigrum-compressors	M5, M7	ported
+crates/headroom-core/src/transforms/smart_crusher/compaction/walker.rs	`DocumentCompactor` — recursive walker that finds compactable spots anywhere in a JSON document and replaces them in ...	rust	svigrum-compressors	M5, M7	ported
+crates/headroom-core/src/transforms/smart_crusher/config.rs	SmartCrusher configuration.	rust	svigrum-compressors	M5, M7	ported
+crates/headroom-core/src/transforms/smart_crusher/constraints.rs	OSS default `Constraint` implementations.	rust	svigrum-compressors	M5, M7	ported
+crates/headroom-core/src/transforms/smart_crusher/crusher.rs	`SmartCrusher` struct — top-level entry point for compression.	rust	svigrum-compressors	M5, M7	ported
+crates/headroom-core/src/transforms/smart_crusher/crushers.rs	Two universal crushers for non-dict-array JSON shapes.	rust	svigrum-compressors	M5, M7	ported
+crates/headroom-core/src/transforms/smart_crusher/error_keywords.rs	Canonical error keyword set for item preservation.	rust	svigrum-compressors	M5, M7	ported
+crates/headroom-core/src/transforms/smart_crusher/field_detect.rs	Statistical detectors for ID-like and score-like fields.	rust	svigrum-compressors	M5, M7	ported
+crates/headroom-core/src/transforms/smart_crusher/hashing.rs	Field-name hashing for cache keys.	rust	svigrum-compressors	M5, M7	ported
+crates/headroom-core/src/transforms/smart_crusher/mod.rs	Smart statistical tool output compression — Rust port of `headroom/transforms/smart_crusher.py`.	rust	svigrum-compressors	M5, M7	ported
+crates/headroom-core/src/transforms/smart_crusher/observer.rs	OSS default `Observer` implementation.	rust	svigrum-compressors	M5, M7	ported
+crates/headroom-core/src/transforms/smart_crusher/orchestration.rs	Index-set orchestration helpers used by every planning method.	rust	svigrum-compressors	M5, M7	ported
+crates/headroom-core/src/transforms/smart_crusher/outliers.rs	Outlier detectors used to mark items as "must preserve" during compression.	rust	svigrum-compressors	M5, M7	ported
+crates/headroom-core/src/transforms/smart_crusher/planning.rs	Strategy-specific compression planning.	rust	svigrum-compressors	M5, M7	ported
+crates/headroom-core/src/transforms/smart_crusher/statistics.rs	Statistical helpers for field characterization.	rust	svigrum-compressors	M5, M7	ported
+crates/headroom-core/src/transforms/smart_crusher/stats_math.rs	Numeric statistics helpers — port of Python's `statistics` module semantics used by `SmartAnalyzer`.	rust	svigrum-compressors	M5, M7	ported
+crates/headroom-core/src/transforms/smart_crusher/traits.rs	Public extension surface for `SmartCrusher` (Stage 3c.2 PR 1).	rust	svigrum-compressors	M5, M7	ported
+crates/headroom-core/src/transforms/smart_crusher/types.rs	Core data types for SmartCrusher.	rust	svigrum-compressors	M5, M7	ported
+crates/headroom-core/src/transforms/tag_protector.rs	Tag protection — keep custom workflow tags out of ML compressors.	rust	svigrum-transforms	M7	ported
+crates/headroom-core/src/transforms/text_crusher/config.rs	TextCrusher configuration (Phase 2, #1171).	rust	svigrum-compressors	M7	ported
+crates/headroom-core/src/transforms/text_crusher/crusher.rs	TextCrusher: fast deterministic extractive prose compressor (Phase 2, #1171).	rust	svigrum-compressors	M7	ported
+crates/headroom-core/src/transforms/text_crusher/mod.rs	TextCrusher — fast deterministic extractive prose compressor (Phase 2, #1171).	rust	svigrum-compressors	M7	ported
 crates/headroom-core/src/transforms/unidiff_detector.rs	Unidiff-based diff detection (Stage 3d Tier 2).	rust	svigrum-compressors	M7	todo
 headroom/__init__.py	Headroom - The Context Optimization Layer for LLM Applications.	1/2	svigrum-core	M1	todo
 headroom/_ort.py	Pin the ONNX Runtime dylib for the Rust core.	6/6	svigrum-kompress	M8	todo
@@ -293,7 +293,7 @@ headroom/telemetry/session.py	Session aggregation for the anonymous telemetry be
 headroom/telemetry/toin.py	Tool Output Intelligence Network (TOIN) — observation-only contract.	19/40	-	after 1.0	excluded?: TOIN is a stretch goal (PROJECT.md)
 headroom/tokenizer.py	Token counting wrapper for Headroom SDK.	3/7	svigrum-tokens	M5	todo
 headroom/tokenizers/base.py	Base classes for tokenizer implementations.	9/35	svigrum-tokens	M5	todo
-headroom/tokenizers/estimator.py	Estimation-based token counter for fallback scenarios.	6/11	svigrum-tokens	M5	todo
+headroom/tokenizers/estimator.py	Estimation-based token counter for fallback scenarios.	6/11	svigrum-transforms	M5	ported
 headroom/tokenizers/registry.py	Tokenizer registry for universal model support.	10/23	svigrum-tokens	M5	todo
 headroom/tokenizers/tiktoken_counter.py	Tiktoken-based token counter for OpenAI models.	10/13	svigrum-tokens	M5	todo
 headroom/transforms/base.py	Base transform interface for Headroom SDK.	1/3	svigrum-transforms	M5	todo
@@ -304,28 +304,28 @@ headroom/transforms/compression_batches.py	Bounded batching for small provider-e
 headroom/transforms/compression_policy.py	Per-auth-mode compression policy — Phase F PR-F2.1, extended in F2.2 (Python parity).	3/8	svigrum-policy	M3-M5	todo
 headroom/transforms/compression_units.py	Provider-neutral compression units.	5/10	svigrum-transforms	M5	todo
 headroom/transforms/compressor_registry.py	Pluggable compressor registry and ``headroom.compressor`` entry-point seam.	4/11	svigrum-transforms	M5	todo
-headroom/transforms/config_compressor.py	Structured-config compressor for YAML/TOML/INI tool output.	5/9	svigrum-compressors	M7	todo
-headroom/transforms/content_detector.py	Content type detection for multi-format compression.	19/25	svigrum-transforms	M5	todo
+headroom/transforms/config_compressor.py	Structured-config compressor for YAML/TOML/INI tool output.	5/9	svigrum-transforms	M7	ported
+headroom/transforms/content_detector.py	Content type detection for multi-format compression.	19/25	svigrum-transforms	M5	ported
 headroom/transforms/content_router.py	Content router for intelligent compression strategy selection.	153/209	svigrum-transforms	M5	todo
-headroom/transforms/cross_turn_dedup.py	Cross-turn (whole-conversation) verbatim de-duplication.	5/7	svigrum-transforms	M5	todo
-headroom/transforms/dense_line_elider.py	Elide dense machine-generated lines (minified JS/CSS, base64, RSC payloads).	2/2	svigrum-compressors	M7	todo
-headroom/transforms/diff_compressor.py	Git diff output compressor — Rust-backed via PyO3.	2/5	svigrum-compressors	M7	todo
-headroom/transforms/error_detection.py	Centralized error/importance detection — thin Python shim over Rust.	4/12	svigrum-compressors	M7	todo
+headroom/transforms/cross_turn_dedup.py	Cross-turn (whole-conversation) verbatim de-duplication.	5/7	svigrum-transforms	M5	ported
+headroom/transforms/dense_line_elider.py	Elide dense machine-generated lines (minified JS/CSS, base64, RSC payloads).	2/2	svigrum-transforms	M7	ported
+headroom/transforms/diff_compressor.py	Git diff output compressor — Rust-backed via PyO3.	2/5	svigrum-compressors	M7	ported
+headroom/transforms/error_detection.py	Centralized error/importance detection — thin Python shim over Rust.	4/12	svigrum-transforms	M7	ported
 headroom/transforms/html_extractor.py	HTML content extractor for web scraping results.	not traced	-	-	excluded: D4
 headroom/transforms/kompress_compressor.py	Kompress: ModernBERT token compressor for structured tool outputs.	25/87	svigrum-kompress	M8	todo
-headroom/transforms/log_compressor.py	Rust-backed log/build-output compressor.	3/7	svigrum-compressors	M7	todo
-headroom/transforms/lossless_compaction.py	Format-native, reversible lossless compaction for no-CCR proxy mode.	22/24	svigrum-compressors	M5	todo
+headroom/transforms/log_compressor.py	Rust-backed log/build-output compressor.	3/7	svigrum-compressors	M7	ported
+headroom/transforms/lossless_compaction.py	Format-native, reversible lossless compaction for no-CCR proxy mode.	22/24	svigrum-transforms	M5	ported
 headroom/transforms/lossless_provider.py	Pluggable provider for information-preserving compaction of tool output.	2/4	svigrum-compressors	M5	todo
-headroom/transforms/mixed_content.py	Pure mixed-content parsing helpers for the content router.	9/18	svigrum-transforms	M5	todo
+headroom/transforms/mixed_content.py	Pure mixed-content parsing helpers for the content router.	9/18	svigrum-transforms	M5	ported
 headroom/transforms/pipeline.py	Transform pipeline orchestration for Headroom SDK.	7/11	svigrum-transforms	M5	todo
 headroom/transforms/read_lifecycle.py	Event-driven Read lifecycle management.	6/15	svigrum-transforms	M6	todo
 headroom/transforms/read_maturation.py	Mechanism B: hold-back Read maturation — compress a Read once it is done.	not traced	svigrum-transforms	M6	todo
-headroom/transforms/recursive_json.py	Structural (recursive) JSON routing for the ContentRouter.	7/9	svigrum-compressors	M7	todo
-headroom/transforms/relevance_split.py	Prompt-conditioned relevance split for KEEP/DROP compression decisions.	4/5	svigrum-compressors	M7	todo
-headroom/transforms/search_compressor.py	Rust-backed search-results compressor.	2/6	svigrum-compressors	M7	todo
-headroom/transforms/smart_crusher.py	Smart JSON array crusher — Rust-backed via PyO3.	6/30	svigrum-compressors	M5, M7	todo
-headroom/transforms/tabular_ingest.py	Tabular-text compressor: bridges CSV/TSV/markdown tables to SmartCrusher.	5/11	svigrum-compressors	M7	todo
-headroom/transforms/tag_protector.py	Rust-backed tag protector — keep custom XML tags away from compressors.	1/3	svigrum-compressors	M7	todo
-headroom/transforms/text_crusher.py	TextCrusher — fast deterministic extractive prose compressor (Phase 2, #1171).	not traced	svigrum-compressors	M7	todo
+headroom/transforms/recursive_json.py	Structural (recursive) JSON routing for the ContentRouter.	7/9	svigrum-transforms	M7	ported
+headroom/transforms/relevance_split.py	Prompt-conditioned relevance split for KEEP/DROP compression decisions.	4/5	svigrum-transforms	M7	ported
+headroom/transforms/search_compressor.py	Rust-backed search-results compressor.	2/6	svigrum-compressors	M7	ported
+headroom/transforms/smart_crusher.py	Smart JSON array crusher — Rust-backed via PyO3.	6/30	svigrum-compressors	M5, M7	ported
+headroom/transforms/tabular_ingest.py	Tabular-text compressor: bridges CSV/TSV/markdown tables to SmartCrusher.	5/11	svigrum-transforms	M7	ported
+headroom/transforms/tag_protector.py	Rust-backed tag protector — keep custom XML tags away from compressors.	1/3	svigrum-transforms	M7	ported
+headroom/transforms/text_crusher.py	TextCrusher — fast deterministic extractive prose compressor (Phase 2, #1171).	not traced	svigrum-compressors	M7	ported
 headroom/update_check.py	Best-effort "is a newer Headroom released?" check.	16/16	-	-	excluded?: not used by Copilot CLI traffic, or phones home
 headroom/utils.py	Shared utilities for Headroom SDK.	7/25	svigrum-core	M1	todo
