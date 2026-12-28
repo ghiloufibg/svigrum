@@ -10,7 +10,9 @@ import gzip
 import json
 import pathlib
 import random
+import re
 
+import corpus_json
 import corpus_logs
 import corpus_search
 
@@ -67,7 +69,25 @@ def text(rng):
     return {"input": prose, "context": context, "ratio": ratio}, {"text": result.compressed}
 
 
-GENERATORS = {"log": log, "search": search, "diff": diff, "text": text}
+def crush(rng):
+    from headroom._core import SmartCrusher, SmartCrusherConfig
+
+    document, question = corpus_json.document(rng), corpus_json.question(rng)
+    marker, lossless = rng.random() < 0.8, rng.random() < 0.2
+    bias = rng.choice([1.0, 1.0, 1.5, 0.5])
+    crusher = SmartCrusher(SmartCrusherConfig(enable_ccr_marker=marker, lossless_only=lossless))
+    result = crusher.crush(document, question, bias)
+    keys = sorted(set(re.findall("<<ccr:([0-9a-f]+)", result.compressed)))
+    return {
+        "input": document,
+        "query": question,
+        "marker": marker,
+        "lossless": lossless,
+        "bias": bias,
+    }, {"text": result.compressed, "originals": {key: crusher.ccr_get(key) for key in keys}}
+
+
+GENERATORS = {"crush": crush, "log": log, "search": search, "diff": diff, "text": text}
 
 
 def main():

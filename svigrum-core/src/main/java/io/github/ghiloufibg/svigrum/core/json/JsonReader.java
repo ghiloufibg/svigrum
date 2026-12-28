@@ -42,11 +42,35 @@ public final class JsonReader {
     }
   }
 
+  /** Reads documents that follow each other. */
+  public static List<Json> readSequence(final String source) {
+    final List<Json> documents = new ArrayList<>();
+    try (JsonParser parser = FACTORY.createParser(source)) {
+      for (JsonToken token = parser.nextToken(); token != null; token = parser.nextToken()) {
+        documents.add(readValue(parser, token));
+      }
+      return documents;
+    } catch (final IOException e) {
+      throw invalid(e);
+    }
+  }
+
   public static Json.Obj readObject(final byte[] source) {
     if (read(source) instanceof final Json.Obj object) {
       return object;
     }
     throw new SvigrumWireFormatException("Expected a JSON object");
+  }
+
+  /** Whether an object somewhere in a valid document has the same name twice. */
+  public static boolean hasDuplicateNames(final String source) {
+    try (JsonParser parser = FACTORY.createParser(source)) {
+      parser.enable(JsonParser.Feature.STRICT_DUPLICATE_DETECTION);
+      while (parser.nextToken() != null) {}
+      return false;
+    } catch (final IOException e) {
+      return true;
+    }
   }
 
   // Jackson's own message quotes the source, which may contain secrets.

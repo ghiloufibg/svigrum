@@ -3,12 +3,16 @@ package io.github.ghiloufibg.svigrum.parity;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.ghiloufibg.svigrum.compressors.Compressed;
+import io.github.ghiloufibg.svigrum.compressors.Crushed;
 import io.github.ghiloufibg.svigrum.compressors.DiffCompressor;
 import io.github.ghiloufibg.svigrum.compressors.LogCompressor;
 import io.github.ghiloufibg.svigrum.compressors.SearchCompressor;
+import io.github.ghiloufibg.svigrum.compressors.SmartCrusher;
 import io.github.ghiloufibg.svigrum.compressors.TextCrusher;
 import io.github.ghiloufibg.svigrum.core.json.Json;
 import java.io.IOException;
+import java.util.Map;
+import java.util.TreeMap;
 import org.junit.jupiter.api.Test;
 
 class CompressorParityTest {
@@ -59,6 +63,23 @@ class CompressorParityTest {
                         Json.of(
                             TextCrusher.compress(
                                 in.text("input"), in.text("context"), number(in, "ratio"))))))
+        .isEmpty();
+  }
+
+  @Test
+  void smart_crusher_matches_the_reference() throws IOException {
+    assertThat(
+            Corpus.differences(
+                "crush",
+                in -> {
+                  final Crushed crushed =
+                      new SmartCrusher(in.isTrue("marker"), in.isTrue("lossless"))
+                          .crush(in.text("input"), in.text("query"), number(in, "bias"));
+                  final Map<String, Json> originals = new TreeMap<>();
+                  crushed.originals().forEach((key, text) -> originals.put(key, Json.of(text)));
+                  return Json.object(
+                      "text", Json.of(crushed.text()), "originals", new Json.Obj(originals));
+                }))
         .isEmpty();
   }
 

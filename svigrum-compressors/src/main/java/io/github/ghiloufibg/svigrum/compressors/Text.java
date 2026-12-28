@@ -4,6 +4,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.SortedSet;
@@ -16,7 +17,28 @@ import java.util.TreeSet;
 final class Text {
   private static final int CCR_KEY_LENGTH = 24;
 
+  /** The order of UTF-8 bytes, which differs from Java's order for characters beyond U+FFFF. */
+  static final Comparator<String> BY_CODE_POINT = Text::compareCodePoints;
+
   private Text() {}
+
+  private static int compareCodePoints(final String left, final String right) {
+    final int length = Math.min(left.length(), right.length());
+    for (int i = 0; i < length; i++) {
+      final char a = left.charAt(i);
+      final char b = right.charAt(i);
+      if (a != b) {
+        return Character.isSurrogate(a) == Character.isSurrogate(b)
+            ? Character.compare(a, b)
+            : Character.isSurrogate(a) ? 1 : -1;
+      }
+    }
+    return Integer.compare(left.length(), right.length());
+  }
+
+  static boolean isLetter(final int c) {
+    return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z');
+  }
 
   static boolean isSpace(final int c) {
     return (c >= '\t' && c <= '\r')
@@ -37,7 +59,7 @@ final class Text {
   }
 
   static boolean isAlphanumeric(final int c) {
-    return isDigit(c) || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z');
+    return isDigit(c) || isLetter(c);
   }
 
   static boolean isWordCharacter(final int c) {

@@ -162,9 +162,9 @@ One compressor per session, each merged only when its corpus is green. Order: hi
 
 - [ ] Shared parts: BM25 relevance, adaptive sizing, anchors, error detection, tag protection
 - [x] LogCompressor
-- [ ] SmartCrusher: analysis and field roles
-- [ ] SmartCrusher: the lossy strategies and always-keep constraints
-- [ ] SmartCrusher: nested documents
+- [x] SmartCrusher: analysis and field roles
+- [x] SmartCrusher: the lossy strategies and always-keep constraints
+- [x] SmartCrusher: nested documents
 - [x] SearchCompressor
 - [x] DiffCompressor
 - [x] TextCrusher

@@ -70,6 +70,7 @@ The parity tests compare the output with recorded answers of Headroom, in `svigr
 | WebSocket connections are refused; Copilot CLI uses plain HTTP by default | Not needed so far |
 | Requests from web pages are refused | A page could otherwise use the local proxy |
 | HTML passes through unchanged | Headroom's reference image does not include its HTML extractor either |
+| Numbers in JSON objects that follow each other without commas keep their digits | Headroom rewrites `1.10` as `1.1` |
 | Prose in Chinese, Japanese or Korean is not shortened | Splitting it into words needs a large dictionary |
 | No telemetry, update check or usage polling | Only the provider, GitHub sign-in and model downloads are contacted |
 
