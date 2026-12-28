@@ -39,11 +39,11 @@ Scale, from the same tag, tests included: SmartCrusher and TextCrusher together 
 
 ## M0: Baseline and scope
 
-- [ ] Pin the Headroom release, commit and `slim-nonroot` image digest in the README
-- [ ] Add `LICENSE` (Apache 2.0), `NOTICE` crediting Headroom, and the ported-file header template
-- [ ] Trace the code that Copilot CLI traffic reaches: provider, `wrap`, proxy handlers, router, transforms, CCR, MCP, CLI
-- [ ] Write the inventory as `svigrum-parity/inventory.tsv`: feature, Headroom file, Svigrúm module, milestone, parity test, status
-- [ ] List every Headroom setting reachable from those paths, with its default
+- [x] Pin the Headroom release, commit and `slim-nonroot` image digest in the README
+- [x] Add `LICENSE` (Apache 2.0), `NOTICE` crediting Headroom, and the ported-file header template
+- [x] Trace the code that Copilot CLI traffic reaches: provider, `wrap`, proxy handlers, router, transforms, CCR, MCP, CLI
+- [x] Write the inventory as `svigrum-parity/inventory.tsv`: Headroom file, purpose, functions reached, Svigrúm module, milestone, status
+- [x] List every Headroom setting reachable from those paths, with its default (`settings.tsv`; 135 of 377 defaults are computed in code and marked "see source")
 - [x] **(owner)** Decide D1 to D5
 - [ ] **(owner)** Approve the exclusions the inventory proposes
 

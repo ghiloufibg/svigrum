@@ -1,0 +1,378 @@
+variable	default	sources
+COPILOT_API_URL	see source	headroom/providers/copilot/wrap.py
+COPILOT_GITHUB_TOKEN	see source	headroom/copilot_auth.py, headroom/subscription/copilot_quota.py
+COPILOT_HOME	"str(Path.home() / '.copilot')"	headroom/copilot_linux_secret.py, headroom/copilot_macos_keychain.py
+COPILOT_MODEL	see source	headroom/providers/copilot/wrap.py
+COPILOT_PROVIDER_API_KEY	'None'	headroom/cli/wrap.py, headroom/providers/copilot/wrap.py
+COPILOT_PROVIDER_AZURE_API_VERSION	see source	headroom/providers/copilot/wrap.py
+COPILOT_PROVIDER_BASE_URL	see source	headroom/cli/wrap.py, headroom/providers/copilot/install.py, headroom/providers/copilot/wrap.py
+COPILOT_PROVIDER_BEARER_TOKEN	see source	headroom/cli/wrap.py, headroom/copilot_auth.py, headroom/providers/copilot/wrap.py
+COPILOT_PROVIDER_HEADERS	see source	headroom/providers/copilot/wrap.py
+COPILOT_PROVIDER_MAX_OUTPUT_TOKENS	see source	headroom/providers/copilot/wrap.py
+COPILOT_PROVIDER_MAX_PROMPT_TOKENS	see source	headroom/providers/copilot/wrap.py
+COPILOT_PROVIDER_MODEL_ID	see source	headroom/providers/copilot/wrap.py
+COPILOT_PROVIDER_MODEL_LIMITS_ID	see source	headroom/providers/copilot/wrap.py
+COPILOT_PROVIDER_TRANSPORT	see source	headroom/providers/copilot/wrap.py
+COPILOT_PROVIDER_TYPE	see source	headroom/cli/wrap.py, headroom/providers/copilot/install.py, headroom/providers/copilot/wrap.py
+COPILOT_PROVIDER_WIRE_API	'None'	headroom/cli/wrap.py, headroom/providers/copilot/install.py, headroom/providers/copilot/wrap.py
+COPILOT_PROVIDER_WIRE_MODEL	see source	headroom/providers/copilot/wrap.py
+GITHUB_COPILOT_API_TOKEN	''	headroom/cli/wrap.py, headroom/copilot_auth.py, headroom/subscription/copilot_quota.py
+GITHUB_COPILOT_API_TOKEN_EXPIRES_AT	see source	headroom/cli/wrap.py, headroom/copilot_auth.py
+GITHUB_COPILOT_API_URL	''	headroom/cli/wrap.py, headroom/copilot_auth.py
+GITHUB_COPILOT_EDITOR_PLUGIN_VERSION	see source	headroom/copilot_auth.py
+GITHUB_COPILOT_EDITOR_VERSION	see source	headroom/copilot_auth.py
+GITHUB_COPILOT_ENTERPRISE_DOMAIN	''	headroom/copilot_auth.py
+GITHUB_COPILOT_ENTERPRISE_URL	''	headroom/copilot_auth.py
+GITHUB_COPILOT_GITHUB_TOKEN	see source	headroom/copilot_auth.py, headroom/subscription/copilot_quota.py
+GITHUB_COPILOT_HOST	''	headroom/copilot_auth.py
+GITHUB_COPILOT_INTEGRATION_ID	''	headroom/copilot_auth.py
+GITHUB_COPILOT_KEYCHAIN_ACCOUNT	see source	headroom/copilot_macos_keychain.py
+GITHUB_COPILOT_KEYCHAIN_SERVICE	see source	headroom/copilot_macos_keychain.py
+GITHUB_COPILOT_PROXY_URL	''	headroom/copilot_auth.py
+GITHUB_COPILOT_REFRESH_OAUTH_TOKEN	''	headroom/cli/wrap.py, headroom/copilot_auth.py
+GITHUB_COPILOT_SECRET_TOOL	'secret-tool'	headroom/copilot_linux_secret.py
+GITHUB_COPILOT_TOKEN	see source	headroom/copilot_auth.py
+GITHUB_COPILOT_TOKEN_EXCHANGE_URL	''	headroom/copilot_auth.py
+GITHUB_COPILOT_TOKEN_FILE	''	headroom/copilot_auth.py
+GITHUB_COPILOT_USER_AGENT	see source	headroom/copilot_auth.py
+GITHUB_COPILOT_USER_INFO_URL	''	headroom/copilot_auth.py
+GITHUB_COPILOT_USE_ADVERTISED_HOST	''	headroom/copilot_auth.py
+GITHUB_COPILOT_USE_TOKEN_EXCHANGE	''	headroom/cli/wrap.py, headroom/copilot_auth.py
+HEADROOM_1M_MODEL	see source	headroom/providers/claude/runtime.py
+HEADROOM_ACCURACY_GUARD	see source	headroom/agent_savings.py, headroom/cli/proxy.py, headroom/proxy/server.py
+HEADROOM_AGENT_TYPE	'unknown'	headroom/cli/proxy.py, headroom/cli/wrap.py
+HEADROOM_ALLOWED_BASE_URLS	see source	headroom/proxy/upstream_guard.py
+HEADROOM_ALLOW_UNAUTHENTICATED_BIND	see source	headroom/proxy/bind_policy.py
+HEADROOM_ANTHROPIC_BUFFERED_REQUEST_TIMEOUT_SECONDS	'anthropic_buffered_request_timeout_seconds' | 'args.anthropic_buffered_request_timeout_seconds' | 600	headroom/cli/proxy.py, headroom/proxy/server.py, headroom/settings_store.py
+HEADROOM_ANTHROPIC_PRE_UPSTREAM_ACQUIRE_TIMEOUT_SECONDS	'anthropic_pre_upstream_acquire_timeout_seconds'	headroom/cli/proxy.py, headroom/settings_store.py
+HEADROOM_ANTHROPIC_PRE_UPSTREAM_CONCURRENCY	'anthropic_pre_upstream_concurrency'	headroom/cli/proxy.py, headroom/settings_store.py
+HEADROOM_ANTHROPIC_PRE_UPSTREAM_MEMORY_CONTEXT_TIMEOUT_SECONDS	'anthropic_pre_upstream_memory_context_timeout_seconds'	headroom/cli/proxy.py, headroom/settings_store.py
+HEADROOM_ANYLLM_PROVIDER	'anyllm_provider' | 'args.anyllm_provider' | 'openai'	headroom/cli/proxy.py, headroom/cli/wrap.py, headroom/proxy/server.py, headroom/settings_store.py
+HEADROOM_BACKEND	'anthropic' | 'args.backend' | 'backend'	headroom/cli/proxy.py, headroom/cli/wrap.py, headroom/providers/copilot/install.py, headroom/providers/copilot/wrap.py, headroom/proxy/server.py, headroom/settings_store.py
+HEADROOM_BACKGROUND_COMPRESSION	''	headroom/proxy/server.py
+HEADROOM_BACKGROUND_COMPRESSION_MIN_TOKENS	'50000'	headroom/proxy/server.py
+HEADROOM_BEACON	''	headroom/telemetry/beacon.py
+HEADROOM_BEACON_GZIP	''	headroom/telemetry/session.py
+HEADROOM_BEDROCK_REGION	'args.bedrock_region' | 'us-west-2'	headroom/proxy/server.py
+HEADROOM_BETA_HEADER_STICKY	see source	headroom/proxy/beta_header_policy.py
+HEADROOM_BETA_TRACKER_MAX_SESSIONS	see source	headroom/proxy/beta_header_policy.py
+HEADROOM_BUDGET	'budget'	headroom/cli/proxy.py, headroom/settings_store.py
+HEADROOM_BUDGET_ESTIMATED_BASIS	'budget_estimated_basis'	headroom/cli/proxy.py, headroom/proxy/budget_basis_policy.py, headroom/settings_store.py
+HEADROOM_BUDGET_PERIOD	'budget_period'	headroom/cli/proxy.py, headroom/settings_store.py
+HEADROOM_BUFFERED_CCR_GRACE_SECONDS	'DEFAULT_BUFFERED_CCR_GRACE_SECONDS'	headroom/proxy/server.py
+HEADROOM_BUFFERED_UPSTREAM_STREAM	'1' | 'bool'	headroom/proxy/handlers/anthropic.py, headroom/proxy/runtime_env.py
+HEADROOM_BUILD_VERSION	see source	headroom/_version.py
+HEADROOM_CACHE_CONTROL_TTL_GUARD	'1'	headroom/proxy/helpers.py
+HEADROOM_CACHE_ENABLED	True	headroom/proxy/server.py
+HEADROOM_CACHE_TTL	'args.cache_ttl'	headroom/proxy/server.py
+HEADROOM_CACHE_TTL_LEARN	'' | 'None'	headroom/cache/ttl_observations.py
+HEADROOM_CACHE_TTL_LEARNED_PATH	see source	headroom/cache/ttl_observations.py
+HEADROOM_CACHE_TTL_OBS_PATH	see source	headroom/cache/ttl_observations.py
+HEADROOM_CA_BUNDLE	see source	headroom/proxy/ssl_context.py
+HEADROOM_CCR_BACKEND	''	headroom/cache/compression_store.py, headroom/cache/redis_client.py, headroom/cache/shared_sessions.py, headroom/proxy/server.py, headroom/telemetry/session.py
+HEADROOM_CCR_BUFFERED_CHAT_STREAMING	'ccr_buffered_chat_streaming' | False	headroom/cli/proxy.py, headroom/proxy/server.py, headroom/settings_store.py
+HEADROOM_CCR_INJECT_SYSTEM_INSTRUCTIONS	'ccr_inject_system_instructions' | False	headroom/cli/proxy.py, headroom/proxy/server.py, headroom/settings_store.py
+HEADROOM_CCR_INLINE_RESOLVE	'ccr_inline_resolve'	headroom/cli/proxy.py, headroom/settings_store.py
+HEADROOM_CCR_SQLITE_PATH	''	headroom/cache/backends/sqlite.py
+HEADROOM_CCR_TENANT_PREFIX	''	headroom/cache/compression_store.py
+HEADROOM_CCR_TOOL_INJECTION	see source	headroom/proxy/tool_injection_policy.py
+HEADROOM_CCR_TTL_SECONDS	see source	headroom/cache/compression_store.py
+HEADROOM_CC_SWITCH_RECONCILE	''	headroom/proxy/cc_switch_reconciler.py
+HEADROOM_CC_SWITCH_ROUTE_OFFICIAL	''	headroom/proxy/cc_switch_reconciler.py
+HEADROOM_CERT_STORE	see source	headroom/proxy/ssl_context.py
+HEADROOM_CLAUDE_PROJECT_SETTINGS	''	headroom/cli/wrap.py
+HEADROOM_CLIENT_TOOL_SEARCH_NAMES	''	headroom/proxy/helpers.py
+HEADROOM_CODEX_ADDITIONAL_TOOLS_LIFT	'1'	headroom/proxy/handlers/openai.py
+HEADROOM_CODEX_UPSTREAM_BASE_URL	see source	headroom/cli/wrap.py
+HEADROOM_CODEX_USAGE_URL	'https://chatgpt.com/backend-api/wham/usage'	headroom/subscription/codex_rate_limits.py
+HEADROOM_CODEX_WIRE_DEBUG	''	headroom/cli/proxy.py, headroom/proxy/helpers.py
+HEADROOM_CODEX_WIRE_DEBUG_DIR	''	headroom/cli/proxy.py, headroom/proxy/helpers.py
+HEADROOM_CODE_AWARE_ENABLED	'1' | 'code_aware_enabled' | True	headroom/agent_savings.py, headroom/cli/proxy.py, headroom/proxy/server.py, headroom/settings_store.py, headroom/telemetry/session.py
+HEADROOM_CODE_MEMORY	''	headroom/cli/wrap.py
+HEADROOM_CODE_MEMORY_SCOPE	''	headroom/cli/wrap.py
+HEADROOM_CODE_SYNTAX_BREAKER	'1'	headroom/transforms/code_compressor.py
+HEADROOM_COLD_RECOMPACT	''	headroom/proxy/handlers/anthropic.py, headroom/proxy/handlers/openai.py
+HEADROOM_COLD_START_FAST_PASS_TIMEOUT_SECONDS	'10' | 'COLD_START_FAST_PASS_TIMEOUT_SECONDS'	headroom/proxy/helpers.py
+HEADROOM_COMPACTION_FORMAT	'csv-schema'	headroom/transforms/smart_crusher.py
+HEADROOM_COMPRESSION_CACHE_DISK	'1'	headroom/cache/result_store.py
+HEADROOM_COMPRESSION_CACHE_MAX_ENTRIES	'10000' | 'COMPRESSION_CACHE_MAX_ENTRIES'	headroom/proxy/helpers.py
+HEADROOM_COMPRESSION_CACHE_MAX_SESSIONS	'500' | 'MAX_COMPRESSION_CACHE_SESSIONS'	headroom/proxy/helpers.py
+HEADROOM_COMPRESSION_CACHE_MB	''	headroom/transforms/content_router.py
+HEADROOM_COMPRESSION_CACHE_PATH	''	headroom/cache/result_store.py
+HEADROOM_COMPRESSION_CACHE_TTL_SECONDS	'3900' | 'COMPRESSION_CACHE_TTL_SECONDS'	headroom/proxy/helpers.py
+HEADROOM_COMPRESSION_DEADLINE_MS	'20000'	headroom/transforms/content_router.py, headroom/transforms/kompress_compressor.py
+HEADROOM_COMPRESSION_MAX_WORKERS	'compression_max_workers'	headroom/cli/proxy.py, headroom/settings_store.py
+HEADROOM_COMPRESSION_QUARANTINE_MAX_SECONDS	60.0	headroom/proxy/server.py
+HEADROOM_COMPRESSION_QUARANTINE_THRESHOLD	'max(1, _compression_max // 2)'	headroom/proxy/server.py
+HEADROOM_COMPRESSION_TIMEOUT_SECONDS	'30' | 'COMPRESSION_TIMEOUT_SECONDS'	headroom/proxy/helpers.py, headroom/transforms/content_router.py
+HEADROOM_COMPRESSORS	'compressors'	headroom/cli/proxy.py, headroom/settings_store.py
+HEADROOM_COMPRESS_ALLOW_REMOTE	False	headroom/proxy/server.py
+HEADROOM_COMPRESS_PASSTHROUGH	False	headroom/proxy/server.py
+HEADROOM_COMPRESS_SESSION_FROM_HEADER	''	headroom/proxy/handlers/openai.py
+HEADROOM_COMPRESS_SESSION_STORE	''	headroom/cache/compression_store.py, headroom/cache/redis_client.py, headroom/cache/shared_sessions.py
+HEADROOM_COMPRESS_SYSTEM_MESSAGES	False	headroom/agent_savings.py, headroom/cli/proxy.py, headroom/proxy/server.py
+HEADROOM_COMPRESS_USER_MESSAGES	see source	headroom/agent_savings.py, headroom/cli/proxy.py, headroom/proxy/server.py
+HEADROOM_COMPRESS_WORKERS	'4'	headroom/transforms/content_router.py
+HEADROOM_CONFIG_DIR	see source	headroom/paths.py
+HEADROOM_CONFIG_DIR_ENV	see source	headroom/paths.py
+HEADROOM_CONNECT_TIMEOUT_SECONDS	'connect_timeout_seconds'	headroom/cli/proxy.py, headroom/settings_store.py
+HEADROOM_CONTAINER_HOST_GATEWAY	see source	headroom/proxy/loopback_guard.py
+HEADROOM_CONTEXT_GUARD	'1'	headroom/proxy/context_guard.py
+HEADROOM_CONTEXT_TOOL	''	headroom/cli/wrap.py
+HEADROOM_COPILOT_AUTH_FILE	''	headroom/copilot_auth.py
+HEADROOM_CORS_ORIGINS	''	headroom/proxy/handlers/openai.py, headroom/proxy/server.py
+HEADROOM_DEBUG_DUMP	''	headroom/log_safety.py
+HEADROOM_DEBUG_PREFIX_MISMATCH	see source	headroom/proxy/handlers/anthropic.py
+HEADROOM_DEDUPE	''	headroom/agent_savings.py, headroom/telemetry/session.py, headroom/transforms/content_router.py
+HEADROOM_DEFERRED_TOOL_AFFINITY	'1' | 'bool'	headroom/proxy/handlers/anthropic.py, headroom/proxy/runtime_env.py
+HEADROOM_DEPLOYMENT_PRESET	see source	headroom/proxy/loopback_guard.py, headroom/proxy/server.py
+HEADROOM_DEPLOYMENT_PROFILE	see source	headroom/proxy/server.py, headroom/telemetry/session.py
+HEADROOM_DEPLOYMENT_RUNTIME	see source	headroom/proxy/loopback_guard.py, headroom/proxy/server.py
+HEADROOM_DEPLOYMENT_SCOPE	see source	headroom/proxy/server.py
+HEADROOM_DEPLOYMENT_SUPERVISOR	see source	headroom/proxy/server.py
+HEADROOM_DETECT_BACKEND	''	headroom/transforms/content_router.py
+HEADROOM_DETECT_TIMEOUT_SECS	''	headroom/transforms/content_router.py
+HEADROOM_DISABLE_FEATURES	see source	headroom/rollout.py
+HEADROOM_DISABLE_KOMPRESS	'disable_kompress' | False	headroom/cli/proxy.py, headroom/proxy/server.py, headroom/settings_store.py, headroom/telemetry/session.py
+HEADROOM_DISABLE_KOMPRESS_ANTHROPIC	'disable_kompress_anthropic'	headroom/cli/proxy.py, headroom/proxy/server.py, headroom/settings_store.py
+HEADROOM_DISABLE_KOMPRESS_FALLBACK	'disable_kompress_fallback' | False	headroom/cli/proxy.py, headroom/proxy/server.py, headroom/settings_store.py
+HEADROOM_DISABLE_KOMPRESS_OPENAI	'disable_kompress_openai'	headroom/cli/proxy.py, headroom/proxy/server.py, headroom/settings_store.py
+HEADROOM_EAGER_PRELOAD_TIMEOUT_SECONDS	'120' | 'EAGER_PRELOAD_TIMEOUT_SECONDS'	headroom/proxy/helpers.py
+HEADROOM_EMBEDDING_SERVER_SOCKET	'None'	headroom/cli/proxy.py
+HEADROOM_EXCLUDE_TOOLS	see source	headroom/cli/wrap.py, headroom/proxy/server.py
+HEADROOM_EXPERIMENTAL_READ_KEEP_RATIO	''	headroom/transforms/content_router.py
+HEADROOM_FEATURES	see source	headroom/rollout.py
+HEADROOM_FORCE_KOMPRESS	see source	headroom/agent_savings.py
+HEADROOM_FORCE_KOMPRESS_ALL	False	headroom/proxy/server.py
+HEADROOM_FREEZE_BLOCK_DECISION	''	headroom/transforms/content_router.py
+HEADROOM_FROZEN_VERDICTS_MAX	'4096'	headroom/transforms/content_router.py
+HEADROOM_GATEWAY_CONTRACT	'1'	headroom/proxy/gateway_extension.py
+HEADROOM_GATEWAY_MAX_PENDING_TURNS	10000	headroom/proxy/gateway_turn.py
+HEADROOM_GATEWAY_MAX_REDRIVES	8	headroom/proxy/gateway_turn.py
+HEADROOM_GATEWAY_TURN_TTL_SECONDS	120.0	headroom/proxy/gateway_turn.py
+HEADROOM_HARD_WATCHDOG_SECS	''	headroom/proxy/hard_watchdog.py
+HEADROOM_HF_PIN	''	headroom/onnx_runtime.py
+HEADROOM_HOST	'127.0.0.1' | 'args.host' | 'host'	headroom/cli/proxy.py, headroom/proxy/server.py, headroom/settings_store.py
+HEADROOM_HTTP2	'false' | 'http2' | True	headroom/cli/proxy.py, headroom/cli/wrap.py, headroom/proxy/server.py, headroom/settings_store.py
+HEADROOM_HTTP_PROXY	"args.http_proxy or ''" | 'http_proxy'	headroom/cli/proxy.py, headroom/proxy/server.py, headroom/settings_store.py
+HEADROOM_INTERCEPT_ENABLED	see source	headroom/rollout.py
+HEADROOM_INTERCEPT_READ_MIN_CHARS	'int'	headroom/proxy/runtime_env.py
+HEADROOM_INTERCEPT_TOOL_RESULTS	see source	headroom/telemetry/session.py
+HEADROOM_IN_DOCKER	''	headroom/update_check.py
+HEADROOM_KEEPALIVE_EXPIRY	'args.keepalive_expiry' | 'keepalive_expiry' | 90.0	headroom/cli/proxy.py, headroom/proxy/server.py, headroom/settings_store.py
+HEADROOM_KOMPRESS_ACQUIRE_TIMEOUT_SECONDS	see source	headroom/transforms/kompress_compressor.py
+HEADROOM_KOMPRESS_BACKEND	'' | 'auto'	headroom/transforms/kompress_compressor.py
+HEADROOM_KOMPRESS_BATCH_SIZE	see source	headroom/transforms/kompress_compressor.py
+HEADROOM_KOMPRESS_CANARY_SECONDS	see source	headroom/transforms/kompress_compressor.py
+HEADROOM_KOMPRESS_COREML_CACHE_DIR	''	headroom/transforms/kompress_compressor.py
+HEADROOM_KOMPRESS_ENDPOINT	''	headroom/proxy/server.py, headroom/transforms/content_router.py
+HEADROOM_KOMPRESS_ENDPOINT_HEADERS	see source	headroom/transforms/content_router.py
+HEADROOM_KOMPRESS_ENDPOINT_PATH	'DEFAULT_ENDPOINT_PATH'	headroom/transforms/content_router.py
+HEADROOM_KOMPRESS_ENDPOINT_TOKEN	see source	headroom/transforms/content_router.py
+HEADROOM_KOMPRESS_EXECUTION_TIMEOUT_MS	see source	headroom/transforms/kompress_compressor.py
+HEADROOM_KOMPRESS_MAX_CONCURRENT	see source	headroom/transforms/kompress_compressor.py
+HEADROOM_KOMPRESS_MAX_TOKENS	'50000'	headroom/transforms/content_router.py
+HEADROOM_KOMPRESS_MUST_KEEP	'1'	headroom/transforms/kompress_compressor.py
+HEADROOM_KOMPRESS_ONNX_FILENAME	''	headroom/transforms/kompress_compressor.py
+HEADROOM_KOMPRESS_ONNX_INTER_THREADS	see source	headroom/transforms/kompress_compressor.py
+HEADROOM_KOMPRESS_ONNX_INTRA_THREADS	see source	headroom/transforms/kompress_compressor.py
+HEADROOM_KOMPRESS_TIME_BUDGET_SECONDS	see source	headroom/transforms/kompress_compressor.py
+HEADROOM_KOMPRESS_WARMUP	''	headroom/proxy/server.py
+HEADROOM_KOMPRESS_WARMUP_DELAY_SECONDS	'2'	headroom/proxy/server.py
+HEADROOM_LANGFUSE_ENABLED	see source	headroom/observability/tracing.py
+HEADROOM_LANGFUSE_RESOURCE_ATTRIBUTES	see source	headroom/observability/tracing.py
+HEADROOM_LANGFUSE_SERVICE_NAME	'default_service_name'	headroom/observability/tracing.py
+HEADROOM_LICENSE	see source	headroom/license_env.py
+HEADROOM_LICENSE_KEY	see source	headroom/license_env.py
+HEADROOM_LIMIT_CONCURRENCY	'args.limit_concurrency' | 'limit_concurrency'	headroom/cli/proxy.py, headroom/proxy/server.py, headroom/settings_store.py
+HEADROOM_LOG_FILE	'args.log_file' | 'log_file'	headroom/cli/proxy.py, headroom/proxy/server.py, headroom/settings_store.py
+HEADROOM_LOG_LEVEL	'' | 'warning'	headroom/proxy/helpers.py, headroom/proxy/server.py
+HEADROOM_LOG_MESSAGES	'' | 'log_messages' | False	headroom/cli/proxy.py, headroom/proxy/server.py, headroom/settings_store.py
+HEADROOM_LOG_PAYLOAD_PREVIEW	see source	headroom/cache/compression_store.py
+HEADROOM_LOSSLESS	'lossless' | False	headroom/agent_savings.py, headroom/cli/proxy.py, headroom/proxy/server.py, headroom/settings_store.py, headroom/telemetry/session.py
+HEADROOM_LOSSLESS_COMPACTION	see source	headroom/transforms/lossless_compaction.py
+HEADROOM_LOSSLESS_ONLY	False	headroom/proxy/server.py
+HEADROOM_LOSSLESS_THEN_LOSSY	''	headroom/agent_savings.py, headroom/transforms/content_router.py
+HEADROOM_LOSSY_MIN_EXTRA_SAVINGS	see source	headroom/transforms/content_router.py
+HEADROOM_MALLOC_TRIM	'default_periodic_malloc_trim()'	headroom/cli/proxy.py, headroom/proxy/server.py
+HEADROOM_MALLOC_TRIM_INTERVAL_SECONDS	60	headroom/cli/proxy.py, headroom/proxy/server.py
+HEADROOM_MALLOC_TUNING	True	headroom/cli/proxy.py
+HEADROOM_MAX_CONNECTIONS	'args.max_connections' | 'max_connections' | 500	headroom/cli/proxy.py, headroom/proxy/server.py, headroom/settings_store.py
+HEADROOM_MAX_ITEMS	'args.max_items' | 50	headroom/agent_savings.py, headroom/cli/proxy.py, headroom/proxy/server.py
+HEADROOM_MAX_KEEPALIVE	'args.max_keepalive' | 'max_keepalive_connections' | 100	headroom/cli/proxy.py, headroom/proxy/server.py, headroom/settings_store.py
+HEADROOM_MCP_ALLOWED_HOSTS	''	headroom/ccr/mcp_http.py
+HEADROOM_MCP_CLIENT	see source	headroom/ccr/mcp_server.py
+HEADROOM_MCP_MODEL	see source	headroom/ccr/mcp_server.py
+HEADROOM_MCP_READ	'off'	headroom/ccr/mcp_server.py
+HEADROOM_MCP_READ_ROOTS	''	headroom/ccr/mcp_server.py
+HEADROOM_MCP_RESULT_MIN_CHARS	'4000'	headroom/transforms/content_router.py
+HEADROOM_MCP_STATS	'on'	headroom/ccr/mcp_server.py
+HEADROOM_MEMORY_DB_PATH	'memory_db_path'	headroom/cli/proxy.py, headroom/settings_store.py
+HEADROOM_MEMORY_INJECTION_MODE	see source	headroom/proxy/memory_injection_mode_policy.py, headroom/telemetry/session.py
+HEADROOM_MEMORY_PROJECT_ROOT	'memory_project_root'	headroom/cli/proxy.py, headroom/settings_store.py
+HEADROOM_MEMORY_TOP_K	'memory_top_k'	headroom/cli/proxy.py, headroom/settings_store.py
+HEADROOM_MIN_CHARS_FOR_BLOCK	see source	headroom/agent_savings.py
+HEADROOM_MIN_EVIDENCE	'min_evidence'	headroom/cli/proxy.py, headroom/settings_store.py
+HEADROOM_MIN_TOKENS	'args.min_tokens' | 500	headroom/agent_savings.py, headroom/cli/proxy.py, headroom/cli/wrap.py, headroom/proxy/server.py
+HEADROOM_ML_STAGE_DEADLINE_SECONDS	'15'	headroom/transforms/content_router.py
+HEADROOM_MODE	'PROXY_MODE_CACHE' | 'mode'	headroom/agent_savings.py, headroom/cli/proxy.py, headroom/cli/wrap.py, headroom/proxy/server.py, headroom/settings_store.py, headroom/telemetry/session.py
+HEADROOM_MODEL_ALIAS_MAP	''	headroom/pricing/litellm_pricing.py
+HEADROOM_MODEL_LIMITS	''	headroom/providers/anthropic.py, headroom/providers/openai.py
+HEADROOM_MODEL_ROUTER_ENABLED	see source	headroom/proxy/server.py
+HEADROOM_MODEL_ROUTER_LOG_ONLY	see source	headroom/proxy/server.py
+HEADROOM_MODEL_ROUTES	see source	headroom/proxy/server.py
+HEADROOM_NET_COST_CACHE_TTL_SECONDS	''	headroom/transforms/content_router.py
+HEADROOM_NET_COST_EXPECTED_READS	''	headroom/transforms/content_router.py
+HEADROOM_NET_COST_POLICY	see source	headroom/transforms/content_router.py
+HEADROOM_NET_COST_P_ALIVE	''	headroom/transforms/content_router.py
+HEADROOM_NO_CCR	'no_ccr' | False	headroom/cli/proxy.py, headroom/proxy/server.py, headroom/settings_store.py
+HEADROOM_NO_CCR_PROACTIVE_EXPANSION	'no_ccr_proactive_expansion'	headroom/cli/proxy.py, headroom/settings_store.py
+HEADROOM_NO_CCR_RESPONSE_HANDLING	'no_ccr_response_handling'	headroom/cli/proxy.py, headroom/settings_store.py
+HEADROOM_NO_MEMORY_CONTEXT	'no_memory_context'	headroom/cli/proxy.py, headroom/settings_store.py
+HEADROOM_NO_MEMORY_TOOLS	'no_memory_tools'	headroom/cli/proxy.py, headroom/settings_store.py
+HEADROOM_NO_SUBSCRIPTION_TRACKING	'no_subscription_tracking'	headroom/cli/proxy.py, headroom/settings_store.py
+HEADROOM_OFFLINE	'' | '1' | False	headroom/cli/proxy.py, headroom/offline.py, headroom/proxy/server.py
+HEADROOM_OMLX_API_KEY	see source	headroom/proxy/handlers/anthropic.py
+HEADROOM_OMLX_BASE_URL	see source	headroom/config.py
+HEADROOM_OMLX_MODELS	''	headroom/proxy/handlers/anthropic.py
+HEADROOM_OMLX_URL	see source	headroom/config.py
+HEADROOM_ONNX_ALLOW_SPINNING	see source	headroom/onnx_runtime.py
+HEADROOM_ONNX_CPU_ARENA	see source	headroom/onnx_runtime.py
+HEADROOM_OPENAI_TOOL_SEARCH_MODELS	''	headroom/proxy/helpers.py
+HEADROOM_OPENAI_WS_FLATTEN_RESPONSE_CREATE	''	headroom/proxy/handlers/openai.py
+HEADROOM_OPENAI_WS_PROPAGATE_UPSTREAM_CLOSE	''	headroom/proxy/handlers/openai.py
+HEADROOM_OPTIMIZE	True	headroom/proxy/server.py
+HEADROOM_OTEL_METRICS_ENABLED	see source	headroom/observability/metrics.py
+HEADROOM_OTEL_METRICS_ENDPOINT	see source	headroom/observability/metrics.py
+HEADROOM_OTEL_METRICS_EXPORTER	'otlp_http'	headroom/observability/metrics.py
+HEADROOM_OTEL_METRICS_EXPORT_INTERVAL_MS	see source	headroom/observability/metrics.py
+HEADROOM_OTEL_METRICS_HEADERS	see source	headroom/observability/metrics.py
+HEADROOM_OTEL_RESOURCE_ATTRIBUTES	see source	headroom/observability/metrics.py
+HEADROOM_OTEL_SERVICE_NAME	'default_service_name'	headroom/observability/metrics.py
+HEADROOM_OUTPUT_HOLDOUT	'0' | 'float'	headroom/proxy/output_shaper.py, headroom/proxy/runtime_env.py, headroom/telemetry/session.py
+HEADROOM_OUTPUT_SHAPER	'' | 'bool'	headroom/cli/learn.py, headroom/proxy/output_shaper.py, headroom/proxy/runtime_env.py, headroom/proxy/server.py, headroom/rollout.py, headroom/telemetry/session.py
+HEADROOM_PERIODIC_TOIN_STATS	True	headroom/proxy/server.py
+HEADROOM_PIPELINE_BREAKER_COOLDOWN_S	60.0	headroom/transforms/pipeline.py
+HEADROOM_PIPELINE_BREAKER_THRESHOLD	3	headroom/transforms/pipeline.py
+HEADROOM_PIPELINE_EXTENSIONS	see source	headroom/pipeline.py
+HEADROOM_PORT	'8787' | 'args.port' | 'port' | 8787	headroom/cli/doctor.py, headroom/cli/learn.py, headroom/cli/port_discovery.py, headroom/cli/proxy.py, headroom/cli/savings.py, headroom/cli/wrap.py, headroom/proxy/server.py, headroom/settings_store.py
+HEADROOM_PORT_DISCOVERY	see source	headroom/cli/port_discovery.py
+HEADROOM_PREFER_CODE_AWARE_FOR_CODE	True	headroom/proxy/server.py
+HEADROOM_PREFIX_STATE_FILE	''	headroom/cache/prefix_tracker.py
+HEADROOM_PROBE_RECORD_DIR	''	headroom/proxy/probe_recorder.py
+HEADROOM_PROCESS_TRUST	see source	headroom/proxy/ssl_context.py
+HEADROOM_PROJECT	see source	headroom/cli/wrap.py
+HEADROOM_PROTECT_ANALYSIS_CONTEXT	False	headroom/agent_savings.py, headroom/cli/proxy.py, headroom/proxy/server.py
+HEADROOM_PROTECT_READS	'0'	headroom/agent_savings.py, headroom/transforms/content_router.py
+HEADROOM_PROTECT_RECENT	see source	headroom/agent_savings.py, headroom/cli/proxy.py, headroom/proxy/server.py
+HEADROOM_PROTECT_TOOL_RESULTS	'protect_tool_results'	headroom/cli/proxy.py, headroom/proxy/server.py, headroom/settings_store.py, headroom/telemetry/session.py
+HEADROOM_PROXIED_BASE_URLS	see source	headroom/proxy/upstream_pinning.py
+HEADROOM_PROXY_AUTH_MODE_POLICY_ENFORCEMENT	'enabled'	headroom/transforms/compression_policy.py
+HEADROOM_PROXY_BODY_TOO_LARGE_STATUS	see source	headroom/proxy/request_limit_policy.py
+HEADROOM_PROXY_CONFIG_JSON	'None'	headroom/cli/wrap.py, headroom/proxy/server.py
+HEADROOM_PROXY_CONFIG_SECRETS_FILE	'None'	headroom/proxy/server.py
+HEADROOM_PROXY_EXTENSIONS	'proxy_extensions'	headroom/cli/proxy.py, headroom/cli/wrap.py, headroom/proxy/extensions.py, headroom/settings_store.py
+HEADROOM_PROXY_PYTHON_FORWARDER_MODE	see source	headroom/proxy/python_forwarder_mode_policy.py
+HEADROOM_PROXY_TOKEN	see source	headroom/cli/proxy.py, headroom/proxy/bind_policy.py, headroom/proxy/identity.py, headroom/proxy/server.py
+HEADROOM_PROXY_TRUSTED_DASHBOARD_CLIENT_CIDRS	''	headroom/proxy/forwarded_headers.py
+HEADROOM_PROXY_TRUSTED_GATEWAY_CIDRS	''	headroom/proxy/forwarded_headers.py
+HEADROOM_PROXY_URL	'http://127.0.0.1:8787' | 'proxy_url'	headroom/ccr/mcp_server.py, headroom/cli/mcp.py
+HEADROOM_QDRANT_API_KEY	see source	headroom/memory/qdrant_env.py
+HEADROOM_QDRANT_GRPC_PORT	see source	headroom/memory/qdrant_env.py
+HEADROOM_QDRANT_HOST	see source	headroom/memory/qdrant_env.py
+HEADROOM_QDRANT_HTTPS	see source	headroom/memory/qdrant_env.py
+HEADROOM_QDRANT_PORT	see source	headroom/memory/qdrant_env.py
+HEADROOM_QDRANT_PREFER_GRPC	see source	headroom/memory/qdrant_env.py
+HEADROOM_QDRANT_URL	see source	headroom/memory/qdrant_env.py
+HEADROOM_RATE_LIMIT_ENABLED	True	headroom/proxy/server.py
+HEADROOM_READ_MATURATION	'read_maturation'	headroom/cli/proxy.py, headroom/rollout.py, headroom/settings_store.py
+HEADROOM_READ_MATURATION_MAX_HOLD_TURNS	'read_maturation_max_hold_turns' | 25	headroom/cli/proxy.py, headroom/proxy/server.py, headroom/settings_store.py
+HEADROOM_READ_MATURATION_MIN_SIZE_BYTES	'read_maturation_min_size_bytes' | 2048	headroom/cli/proxy.py, headroom/proxy/server.py, headroom/settings_store.py
+HEADROOM_READ_MATURATION_QUIESCE_TURNS	'read_maturation_quiesce_turns' | 5	headroom/cli/proxy.py, headroom/proxy/server.py, headroom/settings_store.py
+HEADROOM_REDIS_KEY_PREFIX	''	headroom/cache/redis_client.py
+HEADROOM_REDIS_URL	''	headroom/cache/compression_store.py, headroom/cache/redis_client.py
+HEADROOM_REGION	'region'	headroom/cli/proxy.py, headroom/cli/wrap.py, headroom/settings_store.py
+HEADROOM_REQUEST_BODY_MAX_BYTES	see source	headroom/proxy/request_limit_policy.py
+HEADROOM_REQUEST_TIMEOUT	'request_timeout'	headroom/cli/proxy.py, headroom/settings_store.py
+HEADROOM_REQUIRE_RUST_CORE	'true'	headroom/proxy/server.py
+HEADROOM_RETRY_BASE_DELAY_MS	'retry_base_delay_ms'	headroom/cli/proxy.py, headroom/settings_store.py
+HEADROOM_RETRY_MAX_ATTEMPTS	'retry_max_attempts'	headroom/cli/proxy.py, headroom/settings_store.py
+HEADROOM_RETRY_MAX_DELAY_MS	'retry_max_delay_ms'	headroom/cli/proxy.py, headroom/settings_store.py
+HEADROOM_ROLLOUT_CHANNEL	see source	headroom/rollout.py, headroom/telemetry/session.py
+HEADROOM_RPM	'args.rpm' | 'rpm'	headroom/cli/proxy.py, headroom/proxy/server.py, headroom/settings_store.py
+HEADROOM_SAVINGS_EVENTS_PATH	see source	headroom/paths.py
+HEADROOM_SAVINGS_EVENTS_PATH_ENV	see source	headroom/paths.py
+HEADROOM_SAVINGS_PATH	see source	headroom/paths.py
+HEADROOM_SAVINGS_PATH_ENV	see source	headroom/paths.py
+HEADROOM_SAVINGS_PROFILE	'savings_profile'	headroom/agent_savings.py, headroom/cli/proxy.py, headroom/cli/wrap.py, headroom/proxy/server.py, headroom/settings_store.py, headroom/telemetry/session.py
+HEADROOM_SAVINGS_TARGET	see source	headroom/agent_savings.py
+HEADROOM_SERENA_INDEX_TIMEOUT	''	headroom/cli/wrap.py
+HEADROOM_SERENA_INSTRUCTIONS	''	headroom/cli/wrap.py
+HEADROOM_SETTINGS_PATH	see source	headroom/paths.py
+HEADROOM_SETTINGS_PATH_ENV	see source	headroom/paths.py
+HEADROOM_SHELL_RESULT_MIN_CHARS	'2000'	headroom/transforms/content_router.py
+HEADROOM_SKIP_UPSTREAM_CHECK	''	headroom/proxy/server.py
+HEADROOM_SMART_CRUSHER_COMPACTION	False	headroom/agent_savings.py, headroom/cli/proxy.py, headroom/proxy/server.py
+HEADROOM_SSE_BUFFER_MAX_BYTES	see source	headroom/proxy/request_limit_policy.py
+HEADROOM_STABLE_BOUNDARY_BREAKPOINT	''	headroom/cache/prefix_tracker.py
+HEADROOM_STACK	"f'wrap_{agent_type}'"	headroom/cli/wrap.py
+HEADROOM_STATELESS	''	headroom/cache/ttl_observations.py, headroom/cli/proxy.py, headroom/paths.py, headroom/telemetry/session.py
+HEADROOM_STRIP_INTERNAL_HEADERS	see source	headroom/proxy/internal_header_policy.py
+HEADROOM_SUBSCRIPTION_POLL_INTERVAL	'subscription_poll_interval'	headroom/cli/proxy.py, headroom/settings_store.py
+HEADROOM_SUBSCRIPTION_STATE_PATH	see source	headroom/paths.py
+HEADROOM_SUBSCRIPTION_STATE_PATH_ENV	see source	headroom/paths.py
+HEADROOM_SYSTEM_COMPACT	''	headroom/proxy/system_compaction.py
+HEADROOM_SYSTEM_COMPACT_MIN_CHARS	'str(_SYSTEM_COMPACT_MIN_CHARS)'	headroom/proxy/system_compaction.py
+HEADROOM_TARGET_RATIO	'target_ratio'	headroom/agent_savings.py, headroom/cli/proxy.py, headroom/proxy/server.py, headroom/settings_store.py
+HEADROOM_TELEMETRY	''	headroom/cli/proxy.py, headroom/telemetry/beacon.py
+HEADROOM_TELEMETRY_DISABLED	''	headroom/telemetry/collector.py
+HEADROOM_TELEMETRY_ENDPOINT	'https://headroom-beacon.headroom-beacon.workers.dev/v1/logs'	headroom/telemetry/session.py
+HEADROOM_TELEMETRY_WARN	'on'	headroom/telemetry/beacon.py
+HEADROOM_TENANT_KEY_HEADER	see source	headroom/proxy/tenant_key.py
+HEADROOM_TEXT_CRUSHER	''	headroom/transforms/content_router.py
+HEADROOM_THINKING_COMPACT	''	headroom/proxy/handlers/openai.py
+HEADROOM_THINKING_COMPACT_KEEP_LAST	'1'	headroom/proxy/handlers/openai.py
+HEADROOM_THINKING_PRESERVING_MUTATIONS	see source	headroom/proxy/body_forwarding.py
+HEADROOM_TIKTOKEN_LOAD_TIMEOUT_SECONDS	'10'	headroom/tokenizers/tiktoken_counter.py
+HEADROOM_TLS_STRICT	''	headroom/proxy/ssl_context.py
+HEADROOM_TOIN_BACKEND	see source	headroom/cli/proxy.py, headroom/telemetry/toin.py
+HEADROOM_TOIN_PATH	''	headroom/paths.py, headroom/telemetry/toin.py
+HEADROOM_TOIN_PATH_ENV	see source	headroom/paths.py
+HEADROOM_TOIN_TENANT_PREFIX	''	headroom/telemetry/toin.py
+HEADROOM_TOIN_URL	''	headroom/telemetry/toin.py
+HEADROOM_TOOL_DESC_MAX_CHARS	'0'	headroom/proxy/tool_schema_compaction.py
+HEADROOM_TOOL_DESC_STRIP_SEMANTIC	'0'	headroom/proxy/tool_schema_compaction.py
+HEADROOM_TOOL_INJECTION_STICKY	see source	headroom/proxy/tool_injection_policy.py
+HEADROOM_TOOL_OUTPUT_COMPRESSION_PARALLELISM	see source	headroom/proxy/handlers/openai.py
+HEADROOM_TOOL_PROFILES	''	headroom/proxy/server.py
+HEADROOM_TOOL_SEARCH	'1'	headroom/agent_savings.py, headroom/proxy/handlers/anthropic.py, headroom/proxy/server.py
+HEADROOM_TOOL_SEARCH_CORE	see source	headroom/proxy/helpers.py
+HEADROOM_TOOL_SEARCH_CORE_TOOLS	see source	headroom/proxy/helpers.py
+HEADROOM_TOOL_TRACKER_MAX_SESSIONS	see source	headroom/proxy/tool_injection_policy.py
+HEADROOM_TPM	'args.tpm' | 'tpm'	headroom/cli/proxy.py, headroom/proxy/server.py, headroom/settings_store.py
+HEADROOM_TRANSIENT_SYSTEM_LINEAGE	''	headroom/cache/prefix_tracker.py
+HEADROOM_UDS	'uds'	headroom/cli/proxy.py, headroom/settings_store.py
+HEADROOM_UNSAFE_ALLOW_UNSTABLE_FEATURES	see source	headroom/rollout.py
+HEADROOM_UPDATE_CHECK	see source	headroom/update_check.py
+HEADROOM_UPSTREAM_RESOLVE_TIMEOUT_S	see source	headroom/proxy/upstream_guard.py
+HEADROOM_UPSTREAM_TCP_KEEPALIVE_SECONDS	'upstream_tcp_keepalive_seconds' | 30	headroom/cli/proxy.py, headroom/proxy/server.py, headroom/settings_store.py
+HEADROOM_UPSTREAM_WATCHDOG_SECONDS	'DEFAULT_UPSTREAM_WATCHDOG_SECONDS' | 'upstream_watchdog_seconds'	headroom/cli/proxy.py, headroom/proxy/server.py, headroom/settings_store.py
+HEADROOM_USAGE_REPORTING	see source	headroom/license_env.py
+HEADROOM_USER_ID	"os.environ.get('USER', 'default')"	headroom/proxy/server.py
+HEADROOM_VERBOSITY_AUTOTUNE	'' | 'bool'	headroom/proxy/output_shaper.py, headroom/proxy/runtime_env.py
+HEADROOM_VERBOSITY_LEVEL	'int' | 'str(DEFAULT_VERBOSITY_LEVEL)'	headroom/cli/learn.py, headroom/proxy/output_shaper.py, headroom/proxy/runtime_env.py
+HEADROOM_VERIFY_TRUNCATION_MAX_BYTES	'int'	headroom/proxy/runtime_env.py
+HEADROOM_VERIFY_TRUNCATION_ON_DISK	'bool'	headroom/proxy/runtime_env.py
+HEADROOM_VERSION	see source	headroom/_version.py
+HEADROOM_WEB_SEARCH_HISTORY	'1' | 'bool'	headroom/proxy/handlers/openai.py, headroom/proxy/runtime_env.py
+HEADROOM_WORKERS	'None' | 'args.workers' | 'workers'	headroom/cli/proxy.py, headroom/cli/wrap.py, headroom/proxy/server.py, headroom/settings_store.py
+HEADROOM_WORKSPACE_DIR	see source	headroom/paths.py, headroom/perf/analyzer.py
+HEADROOM_WORKSPACE_DIR_ENV	see source	headroom/paths.py
+HEADROOM_WRAP_ORPHAN_GRACE_SECONDS	see source	headroom/proxy/orphan_watchdog.py
+HEADROOM_WRAP_OWNED	see source	headroom/cli/wrap.py, headroom/proxy/orphan_watchdog.py
+HEADROOM_WRAP_PROXY_TIMEOUT	''	headroom/cli/wrap.py
+HEADROOM_WRAP_QUIET	''	headroom/cli/wrap.py
+HEADROOM_WRITE_TIMEOUT_SECONDS	'write_timeout_seconds' | 150	headroom/cli/proxy.py, headroom/proxy/server.py, headroom/settings_store.py
+HEADROOM_WS_COMPRESSION_FAIL_THRESHOLD_BYTES	''	headroom/proxy/helpers.py
+HEADROOM_WS_FAIL_OPEN_ON_COMPRESSION_FAILURE	''	headroom/proxy/helpers.py
+HEADROOM_WS_ORIGINS	see source	headroom/proxy/handlers/openai.py

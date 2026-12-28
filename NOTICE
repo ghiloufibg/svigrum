@@ -1,0 +1,11 @@
+Svigrúm
+Copyright 2026 Svigrúm contributors
+
+This product is a derivative work of Headroom (https://github.com/headroomlabs-ai/headroom),
+version 0.46.0, translated from Python and Rust to Java and modified.
+
+Headroom
+Copyright 2025 Headroom Contributors
+Licensed under the Apache License, Version 2.0
+
+Files ported from Headroom name their original source file in a header.
