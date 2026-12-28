@@ -72,6 +72,10 @@ The parity tests compare the output with recorded answers of Headroom, in `svigr
 | HTML passes through unchanged | Headroom's reference image does not include its HTML extractor either |
 | Numbers in JSON objects that follow each other without commas keep their digits | Headroom rewrites `1.10` as `1.1` |
 | Prose in Chinese, Japanese or Korean is not shortened | Splitting it into words needs a large dictionary |
+| JSON from search and file tools is minified without rewriting its numbers | Headroom writes `7.50` as `7.5` |
+| In the Responses API too, no tool output is shortened in a way the model cannot undo | Headroom checks this only for local shell calls there |
+| The `powershell` tool is treated like `bash` | It is the CLI's shell on Windows |
+| Tool calls wrapped by Hermes, Codex or OpenCode are not looked into | Svigrúm serves one agent |
 | No telemetry, update check or usage polling | Only the provider, GitHub sign-in and model downloads are contacted |
 
 ## Licence

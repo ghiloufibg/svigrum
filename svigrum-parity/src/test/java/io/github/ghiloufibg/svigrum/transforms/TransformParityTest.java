@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.ghiloufibg.svigrum.compressors.Crushed;
 import io.github.ghiloufibg.svigrum.core.json.Json;
+import io.github.ghiloufibg.svigrum.core.json.JsonWriter;
 import io.github.ghiloufibg.svigrum.parity.Corpus;
 import java.io.IOException;
 import java.util.List;
@@ -176,6 +177,45 @@ class TransformParityTest {
   @Test
   void texts_are_routed_like_the_reference_does() throws IOException {
     assertThat(Corpus.differences("route", TransformParityTest::routed)).isEmpty();
+  }
+
+  @Test
+  void conversations_are_compressed_like_the_reference_does() throws IOException {
+    assertThat(Corpus.differences("messages", TransformParityTest::rewritten)).isEmpty();
+  }
+
+  private static Json.Obj rewritten(final Json.Obj in) {
+    final ContentRouter router =
+        new ContentRouter(true, false, ProseCompressor.NONE, new TokenEstimator());
+    return result(
+        "messages",
+        new MessageRouter(router, ModelTokens.of("gpt-4o"))
+            .rewrite(in.list("messages"), (int) ((Json.Num) in.get("start")).asDouble()));
+  }
+
+  @Test
+  void input_items_are_compressed_like_the_reference_does() throws IOException {
+    final ContentRouter router =
+        new ContentRouter(true, false, ProseCompressor.NONE, new TokenEstimator());
+    final ItemRouter items = new ItemRouter(router, ModelTokens.of("gpt-5"));
+    assertThat(
+            Corpus.differences("items", in -> result("items", items.rewrite(in.list("items"), 0))))
+        .isEmpty();
+  }
+
+  private static Json.Obj result(final String name, final Rewritten rewritten) {
+    final Json.Arr messages = new Json.Arr(rewritten.messages());
+    final String text = JsonWriter.COMPACT.write(messages);
+    final Map<String, Json> originals = new TreeMap<>();
+    rewritten
+        .originals()
+        .forEach(
+            (key, original) -> {
+              if (text.contains(key)) {
+                originals.put(key, Json.of(original));
+              }
+            });
+    return Json.object(name, messages, "originals", new Json.Obj(originals));
   }
 
   private static Json.Obj routed(final Json.Obj in) {

@@ -6,15 +6,18 @@ Needs `pip install headroom-ai==0.46.0`. The same arguments always give the same
 """
 
 import argparse
+import dataclasses
 import gzip
 import json
 import os
 import pathlib
 import random
 import re
+import types
 
 import corpus_json
 import corpus_logs
+import corpus_messages
 import corpus_search
 import corpus_texts
 
@@ -194,25 +197,103 @@ def parts(rng):
     return {"input": text, "query": question}, {"parts": [list(run) for run in runs]}
 
 
+def _router(grouped=False, marker=True):
+    from headroom.config import ReadLifecycleConfig, RelevanceScorerConfig
+    from headroom.transforms import content_router as router
+
+    return router.ContentRouter(
+        router.ContentRouterConfig(
+            enable_kompress=False,
+            enable_html_extractor=False,
+            lossless_then_lossy=True,
+            relevance=RelevanceScorerConfig(tier="bm25"),
+            read_lifecycle=ReadLifecycleConfig(enabled=False),
+            search_group_by_file=grouped,
+            ccr_inject_marker=marker,
+        )
+    )
+
+
+def _user_query(messages):
+    from headroom.utils import extract_user_query
+
+    return extract_user_query(messages)
+
+
+def messages(rng):
+    from headroom.providers.openai import OpenAITokenCounter
+
+    class Tokenizer:
+        count_text = OpenAITokenCounter("gpt-4o").count_text
+
+    given = corpus_messages.conversation(rng, rng.random() < 0.5)
+    start = rng.choice([0, 0, len(given) - 1, rng.randrange(len(given))])
+    store = _stored()
+    result = _router().apply(
+        given,
+        Tokenizer(),
+        context=_user_query(given),
+        frozen_message_count=start,
+        prefix_replay_guaranteed=True,
+        compress_user_messages=True,
+        compress_system_messages=False,
+        protect_recent=0,
+        protect_analysis_context=True,
+        min_tokens_to_compress=10,
+        min_chars_for_block_compression=25,
+    )
+    text = json.dumps(result.messages)
+    return {"messages": given, "start": start}, {
+        "messages": result.messages,
+        "originals": _originals(store, text),
+    }
+
+
+def items(rng):
+    from headroom.providers.openai import OpenAIProvider
+    from headroom.proxy.handlers.openai import OpenAIHandlerMixin
+    from headroom.transforms import compression_units as units
+    from headroom.transforms import content_router as router
+
+    class Handler(OpenAIHandlerMixin):
+        openai_provider = OpenAIProvider()
+        openai_pipeline = [_router()]
+        config = types.SimpleNamespace(mode="cache")
+
+    def compress(unit, **options):
+        """Leaves out two things that Svigrum refuses for every tool, and the reference allows."""
+        marked = router.CCR_RETRIEVAL_MARKER_RE.search
+        result = original(unit, **options)
+        lossy = result.strategy in {s.value for s in router.ContentRouter.LOSSY_UNMARKED_STRATEGIES}
+        lost = result.modified and (
+            result.router_result.unrecoverable_sections or (lossy and not marked(result.compressed))
+        )
+        refused = marked(unit.text) or (unit.role == "tool" and lost)
+        return dataclasses.replace(result, modified=False) if refused else result
+
+    given = corpus_messages.items(rng)
+    store = _stored()
+    original = units.compress_unit_with_router
+    units.compress_unit_with_router = compress
+    try:
+        updated = Handler()._compress_openai_responses_live_text_units_with_router(
+            {"input": given}, model="gpt-5", request_id=""
+        )[0]["input"]
+    finally:
+        units.compress_unit_with_router = original
+    return {"items": given}, {"items": updated, "originals": _originals(store, json.dumps(updated))}
+
+
 def route(rng):
-    from headroom.config import RelevanceScorerConfig
     from headroom.transforms import content_router as router
 
     grouped, marker = rng.random() < 0.3, rng.random() < 0.85
-    config = router.ContentRouterConfig(
-        enable_kompress=False,
-        enable_html_extractor=False,
-        lossless_then_lossy=True,
-        relevance=RelevanceScorerConfig(tier="bm25"),
-        search_group_by_file=grouped,
-        ccr_inject_marker=marker,
-    )
     text = corpus_texts.text(rng)
     words = [w for w in re.findall("[A-Za-z]+", text) if len(w) > 3] or ["none"]
     question = rng.choice(["", corpus_search.context(rng), " ".join(rng.choices(words, k=3))])
     bias = rng.choice([1.0, 1.0, 1.5, 0.7])
     store = _stored()
-    result = router.ContentRouter(config).compress(text, context=question, bias=bias)
+    result = _router(grouped, marker).compress(text, context=question, bias=bias)
     lossy = result.strategy_used in router.ContentRouter.LOSSY_UNMARKED_STRATEGIES
     marked = bool(router.CCR_RETRIEVAL_MARKER_RE.search(result.compressed))
     return {
@@ -238,7 +319,9 @@ GENERATORS = {
     "content": content,
     "crush": crush,
     "diff": diff,
+    "items": items,
     "log": log,
+    "messages": messages,
     "parts": parts,
     "passages": passages,
     "route": route,
@@ -258,6 +341,8 @@ def main():
     parser.add_argument("names", nargs="*", default=sorted(GENERATORS))
     options = parser.parse_args()
     os.environ["HEADROOM_DETECT_BACKEND"] = "python"
+    os.environ["HEADROOM_DEDUPE"] = "1"
+    os.environ["HEADROOM_PROTECT_READS"] = "1"
 
     import importlib.metadata
 

@@ -102,8 +102,8 @@ public final class ContentRouter {
       return !steps.isEmpty() && steps.stream().allMatch(ContentRouter::isFold);
     }
 
-    public boolean startsLossless() {
-      return !steps.isEmpty() && isFold(steps.getFirst());
+    boolean hasFold() {
+      return steps.stream().anyMatch(ContentRouter::isFold);
     }
   }
 

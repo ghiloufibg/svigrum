@@ -27,6 +27,7 @@
     <project.build.outputTimestamp>2026-12-28T00:00:00Z</project.build.outputTimestamp>
     <jackson.version>2.20.0</jackson.version>
     <picocli.version>4.7.7</picocli.version>
+    <jtokkit.version>1.1.0</jtokkit.version>
     <junit.version>5.13.4</junit.version>
     <assertj.version>3.27.6</assertj.version>
     <native.plugin.version>0.11.1</native.plugin.version>
@@ -88,6 +89,11 @@
         <groupId>com.fasterxml.jackson.core</groupId>
         <artifactId>jackson-core</artifactId>
         <version>${jackson.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>com.knuddels</groupId>
+        <artifactId>jtokkit</artifactId>
+        <version>${jtokkit.version}</version>
       </dependency>
       <dependency>
         <groupId>info.picocli</groupId>

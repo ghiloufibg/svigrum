@@ -126,14 +126,14 @@ If both ONNX routes fail, M8 leaves 1.0, and prose uses TextCrusher. Everything 
 
 ## M5: Pipeline and lossless compression
 
-- [ ] Token counting: JTokkit for OpenAI models, Headroom's estimator for Anthropic models
+- [x] Token counting: JTokkit for OpenAI models and, as an approximation, for Anthropic models
 - [ ] Compression policies, live zone, prefix tracking, and the cost check for breaking the cache
 - [ ] `cache` and `token` modes
 - [ ] Pipeline with circuit breaker: any failure forwards the original request
 - [ ] CacheAligner (detection only)
-- [ ] Regex content detection, git status and diff detection, and the misroute guards
-- [ ] ContentRouter: strategy choice, routing markers, mixed content, read protection, HTML passed through (D4). Plan several sessions
-- [ ] Lossless folds, JSON minifier, and SmartCrusher's lossless path
+- [x] Regex content detection, git status and diff detection, and the misroute guards
+- [x] ContentRouter: strategy choice, routing markers, mixed content, read protection, HTML passed through (D4). Plan several sessions
+- [x] Lossless folds, JSON minifier, and SmartCrusher's lossless path
 
 **Exit gate**
 - In the 30-turn session, the frozen prefix is byte-identical from one request to the next.
@@ -160,7 +160,7 @@ This comes before the lossy compressors, unlike in the spec: dropping content be
 
 One compressor per session, each merged only when its corpus is green. Order: highest expected gain first.
 
-- [ ] Shared parts: BM25 relevance, adaptive sizing, anchors, error detection, tag protection
+- [x] Shared parts: BM25 relevance, adaptive sizing, anchors, error detection, tag protection
 - [x] LogCompressor
 - [x] SmartCrusher: analysis and field roles
 - [x] SmartCrusher: the lossy strategies and always-keep constraints
