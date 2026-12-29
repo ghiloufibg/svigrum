@@ -11,6 +11,9 @@ on:
 
 permissions:
   contents: write
+  # Sign where the executable comes from, as the release does for the others.
+  id-token: write
+  attestations: write
 
 jobs:
   verify:
@@ -49,6 +52,11 @@ jobs:
           name: svigrum-macos-arm64
           path: svigrum-macos-arm64
           if-no-files-found: error
+      - name: Sign where the executable comes from
+        if: inputs.tag != ''
+        uses: actions/attest-build-provenance@v4
+        with:
+          subject-path: svigrum-macos-arm64
       - name: Attach it to the release
         if: inputs.tag != ''
         env:
