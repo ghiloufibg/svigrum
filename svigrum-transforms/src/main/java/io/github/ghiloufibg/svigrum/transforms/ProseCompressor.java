@@ -16,6 +16,11 @@ public interface ProseCompressor extends AutoCloseable {
    */
   Optional<Crushed> compress(String text, String context, String original);
 
+  /** The same model with a limit on the time that one request may spend on it. */
+  default ProseCompressor forRequest() {
+    return this;
+  }
+
   @Override
   default void close() {}
 }

@@ -197,13 +197,13 @@ def parts(rng):
     return {"input": text, "query": question}, {"parts": [list(run) for run in runs]}
 
 
-def _router(grouped=False, marker=True):
+def _router(grouped=False, marker=True, kompress=False):
     from headroom.config import ReadLifecycleConfig, RelevanceScorerConfig
     from headroom.transforms import content_router as router
 
     return router.ContentRouter(
         router.ContentRouterConfig(
-            enable_kompress=False,
+            enable_kompress=kompress,
             enable_html_extractor=False,
             lossless_then_lossy=True,
             relevance=RelevanceScorerConfig(tier="bm25"),
@@ -326,6 +326,42 @@ def magika(rng):
     if content_router._detect_native_unhealthy or content_router._detect_panic_warned:
         raise RuntimeError("The model could not be used")
     return arguments, {"kind": kind, **output}
+
+
+def words(rng):
+    """The tokens that the model behind Kompress reads."""
+    from headroom.transforms import kompress_compressor
+
+    tokenizer = kompress_compressor._load_kompress(kompress_compressor.HF_MODEL_ID, "auto")[1]
+    signs = ["é", "e\u0301", "漢字", "ﬁ", "\u1100\u1161", "'s", "'LL", "don't", "x's!", "12345", "٣٤", "½", "🎉", "👩‍💻", "[CLS]", "[MASK]", "<|endoftext|>", "|||IP_ADDRESS|||", "||||||", "\u200b", "\u0085", "Ġ", "x" * 300, "=" * 90, "aB" * 700, "\ufeff", "…"]
+    text = rng.choice([corpus_texts.english, corpus_texts.text])(rng)
+    given = text.split()[: rng.choice([1, 40, 350])] or ["x"]
+    for _ in range(rng.choice([0, 3, 30])):
+        given[rng.randrange(len(given))] = "".join(rng.choices(signs, k=rng.randint(1, 3))) or "x"
+    given = " ".join(given).split()
+    encoded = tokenizer(given, is_split_into_words=True, truncation=True, max_length=512)
+    return {"words": given}, {
+        "tokens": encoded["input_ids"],
+        "words": [-1 if word is None else word for word in encoded.word_ids()],
+    }
+
+
+def kompress(rng):
+    """Routing with the model that shortens prose."""
+    text = rng.choice([corpus_texts.english, corpus_texts.english, corpus_texts.text])(rng)
+    if rng.random() < 0.15:
+        text += "\n<system-reminder>\nNever say never\n</system-reminder>\n" + corpus_texts.english(rng)
+    router = _router(kompress=True)
+    router._get_kompress().preload(allow_download=True)
+    store = _stored()
+    result = router.compress(text)
+    return {"input": text, "query": "", "bias": 1.0, "marker": True}, {
+        "text": result.compressed,
+        "strategy": result.strategy_used.value,
+        "steps": result.strategy_chain,
+        "tokens": [result.total_original_tokens, result.total_compressed_tokens],
+        "originals": _originals(store, result.compressed),
+    }
 
 
 def tokens(rng):
@@ -486,6 +522,7 @@ GENERATORS = {
     "crush": crush,
     "diff": diff,
     "items": items,
+    "kompress": kompress,
     "log": log,
     "magika": magika,
     "messages": messages,
@@ -500,6 +537,7 @@ GENERATORS = {
     "tokens": tokens,
     "tools": tools,
     "volatile": volatile,
+    "words": words,
 }
 
 

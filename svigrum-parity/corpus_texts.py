@@ -276,6 +276,29 @@ def text(rng):
     return made
 
 
+def english(rng):
+    """Sentences as in answers of web tools, with things that must not get lost."""
+    subject = ["The server", "This function", "A new worker", "Our deployment", "The cache", "Each request", "It", "The user"]
+    verb = ["returns", "does not accept", "must never drop", "usually retries", "should log", "loads", "can't parse", "rejects"]
+    what = ["the response", "an empty queue", "files in /usr/lib/python3", "42 records", "IndexError", "the --force flag",
+            "3.14 seconds", "os.path values", "HTTP 503 errors", "0x7fff2038", "every item or none", "config.json", "a naïve résumé"]
+    when = ["when the connection is closed", "because the documentation says so", "unless the limit was reached",
+            "after a while", "in most of the common cases", "and the tests pass", "before the next deployment starts", "",
+            "as described in https://example.com/docs/a/b?c=d", "(see the section about timeouts below)", "数据处理"]
+    lines = []
+    for _ in range(rng.choice([4, 10, 10, 25])):
+        sentences = [
+            " ".join(filter(None, [rng.choice(subject), rng.choice(verb), rng.choice(what), rng.choice(when)]))
+            for _ in range(rng.randint(1, 5))
+        ]
+        lines.append(". ".join(sentences) + rng.choice([".", ".", ".\n", ":", "!"]))
+        if rng.random() < 0.05:
+            lines.append("".join(rng.choices("abcdefXYZ0189+/", k=rng.choice([90, 700, 4000]))))
+        if rng.random() < 0.05:
+            lines += [f"{word(rng)}   {i}    {word(rng)}" for i in range(rng.choice([2, 5]))]
+    return "\n".join(lines)
+
+
 def command(rng):
     file = rng.choice([path(rng, "py"), "package-lock.json", "a/go.sum", "'my file.txt'", "$X"])
     simple = [

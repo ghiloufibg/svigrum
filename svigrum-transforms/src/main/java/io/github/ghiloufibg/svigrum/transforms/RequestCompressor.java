@@ -122,10 +122,10 @@ public final class RequestCompressor implements AutoCloseable {
   static Step routers(final CompressionMode mode, final Models models) {
     final boolean isGrouped = mode == CompressionMode.TOKEN;
     final TokenEstimator estimator = new TokenEstimator();
-    final ContentRouter marking = new ContentRouter(true, isGrouped, models, estimator);
-    final ContentRouter plain = new ContentRouter(false, isGrouped, models, estimator);
     return (format, messages, start, canRetrieve, tokens) -> {
-      final ContentRouter router = canRetrieve ? marking : plain;
+      // Prose cannot be shortened without losing something.
+      final Models usable = canRetrieve ? models.forRequest() : models.withoutProse();
+      final ContentRouter router = new ContentRouter(canRetrieve, isGrouped, usable, estimator);
       final Rewritten fresh = StaleReads.replace(messages, start, canRetrieve);
       final Rewritten shorter =
           format == ApiFormat.RESPONSES

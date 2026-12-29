@@ -5,7 +5,7 @@ import java.util.List;
 import java.util.regex.Pattern;
 
 /** Text rules of Python, which the reference's routing is written in. */
-final class PythonText {
+public final class PythonText {
   private static final String WORD = "\\p{L}\\p{N}_";
   private static final String SPACES =
       "\\t-\\r\\x1c-\\x20\\x85\\xa0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000";
@@ -48,7 +48,7 @@ final class PythonText {
     return text.substring(0, end);
   }
 
-  static String strip(final String text) {
+  public static String strip(final String text) {
     return stripEnd(stripStart(text));
   }
 
@@ -65,7 +65,7 @@ final class PythonText {
     return text.substring(start, end);
   }
 
-  static List<String> words(final String text) {
+  public static List<String> words(final String text) {
     final List<String> words = new ArrayList<>();
     int start = -1;
     for (int i = 0; i <= text.length(); i++) {
@@ -91,7 +91,7 @@ final class PythonText {
     return parts;
   }
 
-  static List<String> lines(final String text) {
+  public static List<String> lines(final String text) {
     return split(text, '\n');
   }
 
@@ -246,7 +246,7 @@ final class PythonText {
         java.toString(), flags | Pattern.UNIX_LINES | Pattern.UNICODE_CHARACTER_CLASS);
   }
 
-  static Pattern regex(final String expression) {
+  public static Pattern regex(final String expression) {
     return regex(expression, 0);
   }
 }

@@ -36,6 +36,7 @@ Found by reading Headroom **v0.46.0** (commit `af9f752c802aa9f249aa5be89e10f3f6b
 | - | Headroom labels any unidentified caller of `/v1/responses` as Codex (`x-client: codex`), and the real User-Agent is unidentified | Do not send that header upstream. Look for Codex-only behaviour in the request-level corpus |
 | Seven content types | The router also has tabular, structured config, mixed content and JSON minifier strategies, plus lossless folds that run first | Added to M5 and M7 |
 | - | The model files are large: the preferred int8 Kompress model is 261 MB | Show download progress and never block a request on it (M8) |
+| TextCrusher is the fallback of Kompress | It is behind `HEADROOM_TEXT_CRUSHER`, off by default, and leaves no way to retrieve the original. Without the model, prose passes through; above 50,000 tokens it is treated as a log | Ported and tested, but not used |
 
 Scale, from the same tag, tests included: SmartCrusher and TextCrusher together are about 16,000 lines of Rust, `content_router.py` is 9,400 lines, and the OpenAI, Anthropic and streaming handlers are 22,800 lines, much of which serves other agents. The router and the handlers, not the compressors, are the largest unknowns.
 
@@ -58,6 +59,7 @@ Decisions, all approved by the project owner:
 | D3. Durable wrapping | After 1.0. In 1.0, `unwrap copilot` only stops the proxy, as in Headroom |
 | D4. HTML | Passes through unchanged, matching the reference image. HTMLExtractor is an approved exclusion |
 | D5. Detection on Windows | Regex detector by default, as in Headroom. Magika is opt-in there |
+| D6. Kompress | Off by default, `SVIGRUM_KOMPRESS=1` turns it on. Chosen in M8 after measuring, not one of the decisions of M0: with Headroom's own code, 15 outputs of logs, searches and diffs shrank by 14% with it and by 26% without it, for up to 15 seconds each. It would also break the latency and memory targets |
 
 **Exit gate**
 - Every inventory row has a milestone or an approved exclusion.
@@ -178,9 +180,9 @@ One compressor per session, each merged only when its corpus is green. Order: hi
 ## M8: ML detection and Kompress
 
 - [x] ONNX Runtime loading: download, `ORT_DYLIB_PATH`, system library, and its own telemetry disabled
-- [ ] Model download and cache: pinned revisions, checksums, corporate proxy, mirror, offline mode
-- [ ] Tokenizer in Java, with token-ID parity
-- [ ] Kompress inference, gates and TextCrusher fallback
+- [x] Model download and cache: pinned revisions, checksums, corporate proxy, mirror, offline mode
+- [x] Tokenizer in Java, with token-ID parity
+- [x] Kompress inference and gates, off by default (D6). No TextCrusher fallback, see "Corrections to the spec"
 - [x] Magika detection: default on Linux and macOS, opt-in on Windows (D5), with the regex detector as fallback
 
 **Exit gate**

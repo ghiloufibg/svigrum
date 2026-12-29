@@ -83,6 +83,39 @@ record ModelFile(String name, URI source, Optional<String> entry, String sha256,
                     wheel.size()));
   }
 
+  /** The model of Kompress, with weights of 8 bits. */
+  static ModelFile kompress(final URI models) {
+    return new ModelFile(
+        "kompress-v2-base/kompress-int8-wo.onnx",
+        file(
+            models,
+            "chopratejas/kompress-v2-base",
+            "b1563631b35bfdcee37587ad530147497d820d4c",
+            "onnx/kompress-int8-wo.onnx"),
+        Optional.empty(),
+        "c47ddd764dec5cf91fd1f10cf69e5538dd2a49d913828da7f6a993931cc7904f",
+        274_049_435);
+  }
+
+  static ModelFile kompressTokenizer(final URI models) {
+    return new ModelFile(
+        "kompress-v2-base/tokenizer.json",
+        file(
+            models,
+            "answerdotai/ModernBERT-base",
+            "8949b909ec900327062f0ebf497f51aef5e6f0c8",
+            "tokenizer.json"),
+        Optional.empty(),
+        "9fd55248d51d33976b324fc11592e28071da7d41e0e9401dfb7082e30574b7b1",
+        2_132_967);
+  }
+
+  private static URI file(
+      final URI models, final String repository, final String revision, final String path) {
+    final String base = models.toString().replaceFirst("/+$", "");
+    return URI.create(base + "/" + repository + "/resolve/" + revision + "/" + path);
+  }
+
   /** Google's model that recognizes kinds of files. */
   static ModelFile magika(final URI packages) {
     return new ModelFile(

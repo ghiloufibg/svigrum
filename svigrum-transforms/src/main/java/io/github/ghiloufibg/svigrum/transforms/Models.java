@@ -21,6 +21,14 @@ public record Models(ProseCompressor prose, KindModel kinds) implements AutoClos
     default void close() {}
   }
 
+  Models forRequest() {
+    return new Models(prose.forRequest(), kinds);
+  }
+
+  Models withoutProse() {
+    return new Models(ProseCompressor.NONE, kinds);
+  }
+
   @Override
   public void close() {
     prose.close();

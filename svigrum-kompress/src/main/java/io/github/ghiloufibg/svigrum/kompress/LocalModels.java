@@ -1,17 +1,23 @@
 package io.github.ghiloufibg.svigrum.kompress;
 
+import io.github.ghiloufibg.svigrum.compressors.Crushed;
 import io.github.ghiloufibg.svigrum.core.Settings;
 import io.github.ghiloufibg.svigrum.core.SvigrumCompressionException;
 import io.github.ghiloufibg.svigrum.core.SvigrumConfigException;
 import io.github.ghiloufibg.svigrum.transforms.ContentType;
 import io.github.ghiloufibg.svigrum.transforms.Models;
+import io.github.ghiloufibg.svigrum.transforms.ProseCompressor;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
 
@@ -19,6 +25,9 @@ import java.util.stream.Stream;
 public final class LocalModels {
   private static final System.Logger LOG = System.getLogger(LocalModels.class.getName());
   private static final String PACKAGES = "https://files.pythonhosted.org";
+  private static final String MODELS = "https://huggingface.co";
+  private static final Duration MAX_TIME = Duration.ofSeconds(15);
+  private static final int MAX_FAILURES = 3;
   private static final List<Path> SYSTEM_FOLDERS =
       Stream.of(
               "/usr/lib",
@@ -33,12 +42,14 @@ public final class LocalModels {
   private final Settings settings;
   private final ModelStore store;
   private final URI packages;
+  private final URI models;
   private OnnxRuntime runtime;
 
   private LocalModels(final Settings settings, final Supplier<HttpClient> client) {
     this.settings = settings;
     store = new ModelStore(settings.home().resolve("models"), isOffline(settings), client);
     packages = URI.create(settings.get("PACKAGES_URL").orElse(PACKAGES));
+    models = URI.create(settings.environment("HF_ENDPOINT").orElse(MODELS));
   }
 
   /**
@@ -52,7 +63,84 @@ public final class LocalModels {
 
   private Models models() {
     return new Models(
-        Models.NONE.prose(), usesMagika(settings) ? new Kinds() : Models.NONE.kinds());
+        settings.isOn("KOMPRESS") ? new Prose() : ProseCompressor.NONE,
+        usesMagika(settings) ? new Kinds() : Models.NONE.kinds());
+  }
+
+  private final class Prose implements ProseCompressor {
+    private final Lazy<Kompress> model =
+        new Lazy<>("Text compression with Kompress", LocalModels.this::kompress);
+    private final AtomicInteger failures = new AtomicInteger();
+
+    @Override
+    public Optional<Crushed> compress(
+        final String text, final String context, final String original) {
+      return compress(text, original, new TimeBudget(MAX_TIME));
+    }
+
+    private Optional<Crushed> compress(
+        final String text, final String original, final TimeBudget budget) {
+      if (failures.get() >= MAX_FAILURES || Kompress.isShort(text)) {
+        return Optional.empty();
+      }
+      return model
+          .get()
+          .flatMap(
+              kompress ->
+                  budget.spend(text.length(), time -> compress(kompress, text, original, time)));
+    }
+
+    private Optional<Crushed> compress(
+        final Kompress kompress, final String text, final String original, final Duration time) {
+      try {
+        final Optional<Crushed> result = kompress.compress(text, original, time);
+        failures.set(0);
+        return result;
+      } catch (final SvigrumCompressionException e) {
+        if (failures.incrementAndGet() == MAX_FAILURES) {
+          LOG.log(
+              System.Logger.Level.WARNING, "Kompress is not used any more: {0}", e.getMessage());
+        }
+        return Optional.empty();
+      }
+    }
+
+    @Override
+    public ProseCompressor forRequest() {
+      final TimeBudget budget = new TimeBudget(MAX_TIME);
+      return (text, context, original) -> compress(text, original, budget);
+    }
+
+    @Override
+    public void close() {
+      model.close();
+    }
+  }
+
+  private Kompress kompress() {
+    final WordTokenizer tokenizer =
+        WordTokenizer.read(store.get(ModelFile.kompressTokenizer(models)));
+    final Path model = store.get(ModelFile.kompress(models));
+    return new Kompress(tokenizer, new ScoringModel(runtime().open(model, 0))).probed();
+  }
+
+  /** The model of Kompress. */
+  private record ScoringModel(OnnxSession session) implements Kompress.Scorer {
+    @Override
+    public float[] scores(final long... tokens) {
+      final long[] mask = new long[tokens.length];
+      Arrays.fill(mask, 1);
+      return session.run(
+          Map.of(
+              "input_ids", new OnnxSession.Longs(tokens, 1, tokens.length),
+              "attention_mask", new OnnxSession.Longs(mask, 1, tokens.length)),
+          "final_scores");
+    }
+
+    @Override
+    public void close() {
+      session.close();
+    }
   }
 
   private final class Kinds implements Models.KindModel {

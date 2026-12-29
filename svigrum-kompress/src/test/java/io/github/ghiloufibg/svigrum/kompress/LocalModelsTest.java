@@ -63,7 +63,14 @@ class LocalModelsTest {
   void a_model_that_cannot_be_loaded_is_tried_once_and_does_no_harm() throws Exception {
     final AtomicInteger attempts = new AtomicInteger();
     final Settings settings =
-        Settings.of(Map.of("SVIGRUM_HOME", folder.toString(), "SVIGRUM_DETECT_BACKEND", "magika"));
+        Settings.of(
+            Map.of(
+                "SVIGRUM_HOME",
+                folder.toString(),
+                "SVIGRUM_DETECT_BACKEND",
+                "magika",
+                "SVIGRUM_KOMPRESS",
+                "1"));
     try (Models models =
         LocalModels.open(
             settings,
@@ -74,10 +81,43 @@ class LocalModelsTest {
       assertThat(attempts).hasValue(0);
       for (int i = 0; i < 100; i++) {
         assertThat(models.kinds().kind("text")).isEmpty();
+        assertThat(models.prose().compress("a word ".repeat(50), "", "")).isEmpty();
         Thread.sleep(5);
       }
     }
-    assertThat(attempts).hasValue(1);
+    assertThat(attempts).hasValue(2);
+  }
+
+  @Test
+  void kompress_must_be_switched_on_and_is_only_downloaded_for_long_texts() throws Exception {
+    final AtomicInteger attempts = new AtomicInteger();
+    for (final String enabled : new String[] {"0", "1"}) {
+      final Settings settings =
+          Settings.of(Map.of("SVIGRUM_HOME", folder.toString(), "SVIGRUM_KOMPRESS", enabled));
+      try (Models models =
+          LocalModels.open(
+              settings,
+              () -> {
+                attempts.incrementAndGet();
+                throw new SvigrumCompressionException("no network");
+              })) {
+        assertThat(models.prose().compress("a few words", "", "")).isEmpty();
+        Thread.sleep(100);
+        assertThat(attempts).hasValue(0);
+        if (enabled.equals("0")) {
+          assertThat(models.prose().compress("a word ".repeat(50), "", "")).isEmpty();
+          Thread.sleep(100);
+          assertThat(attempts).hasValue(0);
+        }
+      }
+    }
+  }
+
+  @Test
+  void the_model_can_come_from_a_mirror() {
+    assertThat(ModelFile.kompress(URI.create("https://mirror.example/hf/")).source())
+        .asString()
+        .startsWith("https://mirror.example/hf/chopratejas/kompress-v2-base/resolve/b1563631");
   }
 
   @Test

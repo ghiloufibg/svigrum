@@ -32,6 +32,8 @@ public final class OnnxRuntime {
   private static final int CREATE_SESSION_FROM_ARRAY = 8;
   static final int RUN = 9;
   private static final int CREATE_SESSION_OPTIONS = 10;
+  private static final int DISABLE_MEMORY_PATTERN = 17;
+  private static final int DISABLE_CPU_ARENA = 19;
   private static final int SET_INTRA_OP_THREADS = 24;
   static final int CREATE_TENSOR = 49;
   static final int GET_TENSOR_DATA = 51;
@@ -44,6 +46,7 @@ public final class OnnxRuntime {
   static final int RELEASE_VALUE = 96;
   static final int RELEASE_TENSOR_SHAPE = 99;
   private static final int RELEASE_SESSION_OPTIONS = 100;
+  private static final int ADD_SESSION_CONFIG_ENTRY = 130;
 
   private static final Linker LINKER = Linker.nativeLinker();
   private static final MethodHandle GET_API_BASE = handle(FunctionDescriptor.of(ADDRESS));
@@ -53,6 +56,8 @@ public final class OnnxRuntime {
   private static final MethodHandle POINTER = handle(status(ADDRESS));
   private static final MethodHandle POINTER_INT = handle(status(ADDRESS, JAVA_INT));
   static final MethodHandle POINTER_POINTER = handle(status(ADDRESS, ADDRESS));
+  private static final MethodHandle POINTER_POINTER_POINTER =
+      handle(status(ADDRESS, ADDRESS, ADDRESS));
   static final MethodHandle POINTER_POINTER_SIZE = handle(status(ADDRESS, ADDRESS, JAVA_LONG));
   private static final MethodHandle INT_INT_POINTER = handle(status(JAVA_INT, JAVA_INT, ADDRESS));
   private static final MethodHandle INT_POINTER_POINTER =
@@ -109,7 +114,11 @@ public final class OnnxRuntime {
     return new OnnxRuntime(library);
   }
 
-  /** Loads a model. The file is mapped, so that it never fills the heap. */
+  /**
+   * Loads a model. The file is mapped, so that it never fills the heap.
+   *
+   * @param threads how many threads calculate, or 0 for one per processor core
+   */
   public OnnxSession open(final Path model, final int threads) {
     final MemorySegment options =
         create(out -> (MemorySegment) POINTER.invokeExact(function(CREATE_SESSION_OPTIONS), out));
@@ -119,6 +128,16 @@ public final class OnnxRuntime {
           () ->
               (MemorySegment)
                   POINTER_INT.invokeExact(function(SET_INTRA_OP_THREADS), options, threads));
+      saveMemory(options);
+      // Idle threads would otherwise keep the processor busy between two requests.
+      call(
+          () ->
+              (MemorySegment)
+                  POINTER_POINTER_POINTER.invokeExact(
+                      function(ADD_SESSION_CONFIG_ENTRY),
+                      options,
+                      arena.allocateFrom("session.intra_op.allow_spinning"),
+                      arena.allocateFrom("0")));
       final MemorySegment bytes = file.map(FileChannel.MapMode.READ_ONLY, 0, file.size(), arena);
       return new OnnxSession(
           this,
@@ -136,6 +155,14 @@ public final class OnnxRuntime {
       throw new SvigrumCompressionException("Cannot read " + model + ": " + e, e);
     } finally {
       release(RELEASE_SESSION_OPTIONS, options);
+    }
+  }
+
+  /** On Windows, inference without the arena is far too slow. */
+  private void saveMemory(final MemorySegment options) {
+    if (!System.getProperty("os.name").startsWith("Windows")) {
+      call(() -> (MemorySegment) POINTER.invokeExact(function(DISABLE_MEMORY_PATTERN), options));
+      call(() -> (MemorySegment) POINTER.invokeExact(function(DISABLE_CPU_ARENA), options));
     }
   }
 

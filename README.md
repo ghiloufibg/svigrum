@@ -45,6 +45,8 @@ svigrum mcp install      # lets the agent call compress, retrieve and stats itse
 | `SVIGRUM_OUTPUT_HOLDOUT` | Share of conversations that are left alone, such as `0.1`. `output-savings` needs it to compare |
 | `SVIGRUM_DETECT_BACKEND` | `magika` recognizes content with a small model (default on Linux and macOS), `regex` with rules (default on Windows) |
 | `SVIGRUM_OFFLINE=1` or `HF_HUB_OFFLINE=1` | Downloads nothing. Models that are already in `~/.svigrum/models` are still used |
+| `SVIGRUM_KOMPRESS=1` | Shortens prose with a language model, see "Models" |
+| `HF_ENDPOINT` | A mirror of `https://huggingface.co`, where Kompress comes from |
 | `ORT_DYLIB_PATH` | Your own copy of the ONNX Runtime library (1.17 or later) |
 | `ORT_STRATEGY=system` | Uses the ONNX Runtime library installed on the system |
 | `SVIGRUM_PACKAGES_URL` | A mirror of `https://files.pythonhosted.org`, where ONNX Runtime and Magika come from |
@@ -64,7 +66,17 @@ A program on the same machine can change the three output settings while the pro
 
 ## Models
 
-The first tool output that needs it starts the download of [ONNX Runtime](https://github.com/microsoft/onnxruntime) 1.26.0 and Google's [Magika](https://github.com/google/magika) model, about 30 MB together, into `~/.svigrum/models`. Every file must match a checksum that is built in, at each start. Requests never wait for a download: until the models are there, and if they cannot be had, rules are used instead. ONNX Runtime's own telemetry is switched off.
+These are downloaded into `~/.svigrum/models`, each when the first tool output needs it:
+
+| What | Used for | Size |
+|---|---|---|
+| [ONNX Runtime](https://github.com/microsoft/onnxruntime) 1.26.0 | Runs the models on the processor | about 25 MB |
+| Google's [Magika](https://github.com/google/magika) | Recognizes the kind of content | 3 MB |
+| [Kompress-v2-base](https://huggingface.co/chopratejas/kompress-v2-base) (Apache 2.0) with the tokenizer of [ModernBERT](https://huggingface.co/answerdotai/ModernBERT-base) | Shortens prose of 64 words or more, if switched on | 276 MB |
+
+Every file must match a checksum that is built in, at each start. Requests never wait for a download: until a model is there, and if it cannot be had, rules recognize the content and prose is sent as it is. ONNX Runtime's own telemetry is switched off.
+
+Kompress is off unless `SVIGRUM_KOMPRESS=1` is set, because it needs seconds and much memory, and saves little on what tools usually write: see "Measurements". One request spends at most 15 seconds on it, and what is not finished by then is sent as it is. On a machine that needs more than 5 seconds for a short text, it is not used at all.
 
 For a machine without access to the internet, copy `~/.svigrum/models` from another one with the same system.
 
@@ -102,6 +114,7 @@ The parity tests compare the output with recorded answers of Headroom, in `svigr
 | After a session, `wrap` warns if nothing went through the proxy | Headroom searches the CLI's files for `COPILOT_API_URL`, which is no longer possible |
 | WebSocket connections are refused; Copilot CLI uses plain HTTP by default | Not needed so far |
 | Requests from web pages are refused | A page could otherwise use the local proxy |
+| Kompress, the model that shortens prose, is off unless `SVIGRUM_KOMPRESS=1` is set | With it, Headroom itself was slower by seconds for each large output, and on logs, search results and diffs it saved less than without it. When it is on, the result is the same as Headroom's |
 | HTML passes through unchanged | Headroom's reference image does not include its HTML extractor either |
 | Numbers in JSON objects that follow each other without commas keep their digits | Headroom rewrites `1.10` as `1.1` |
 | Prose in Chinese, Japanese or Korean is not shortened | Splitting it into words needs a large dictionary |
@@ -146,5 +159,14 @@ Native Linux x64 executable, on a shared 4-core cloud machine with a local upstr
 | The same with only large outputs, 227 kB per request | 9.5 ms at the median, 37 ms at the 99th percentile |
 | Memory, at its highest during these sessions | 96 MB, or 101 MB with only large outputs |
 | Executable size | 46 MB |
+
+With `SVIGRUM_KOMPRESS=1`, on the same machine and with fewer sessions, as they take so long:
+
+| Sessions | Added latency, median / 95th percentile | Bytes forwarded | Highest memory |
+|---|---|---|---|
+| Logs, search results, diffs and JSON, without Kompress | 2.9 ms / 27 ms | 88.5% | 162 MB |
+| The same with Kompress | 2.8 ms / 5.6 s | 91.6% | 832 MB |
+| Only prose, without Kompress | 14 ms / 22 ms | 84.7% | 162 MB |
+| The same with Kompress | 446 ms / 1.9 s | 81.3% | 835 MB |
 
 These figures say how fast it is, not how much it saves: savings depend on what the agent does.
