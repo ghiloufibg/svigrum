@@ -26,8 +26,8 @@ class ModelParityTest {
           Map.of(
               "SVIGRUM_HOME",
               System.getProperty("svigrum.models", ""),
-              "SVIGRUM_KOMPRESS",
-              "1",
+              "SVIGRUM_DISABLE_KOMPRESS",
+              "0",
               "SVIGRUM_DETECT_BACKEND",
               "magika"));
 

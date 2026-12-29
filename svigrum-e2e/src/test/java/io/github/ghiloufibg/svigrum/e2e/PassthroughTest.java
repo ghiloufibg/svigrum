@@ -95,7 +95,7 @@ class PassthroughTest {
                 "-p",
                 "do it"));
     builder.environment().put("PATH", folder + ":/usr/bin:/bin");
-    builder.environment().put("OPENAI_API_KEY", "sk-test");
+    builder.environment().put("COPILOT_PROVIDER_API_KEY", "sk-test");
     builder.environment().put("SVIGRUM_HOME", folder.toString());
     final Process process = builder.redirectError(ProcessBuilder.Redirect.INHERIT).start();
     final List<String> output = process.inputReader().lines().toList();

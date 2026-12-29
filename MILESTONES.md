@@ -2,6 +2,10 @@
 
 Delivery plan for the project described in `PROJECT.md`. Each milestone ends with something that can be demonstrated, and is done only when every line of its exit gate is true. There are no dates: the spec's 12-week schedule predates the source review below, and M0's inventory is what makes an estimate possible.
 
+**The rule for every decision, set by the project owner: Svigrúm covers everything Headroom covers for Copilot CLI.** What the reference image does for Copilot CLI is ported, with the same defaults, and only what it does not do for Copilot CLI is left out. The rule overrides the decisions below and `PROJECT.md` where they disagree.
+
+Two things stay different unless the owner says otherwise: nothing is reported to Headroom's makers, and protections are never weaker than Headroom's.
+
 Tasks marked **(owner)** are written or decided by the project owner, not by Claude.
 
 | | Milestone | What you can do at the end | Needs |
@@ -16,7 +20,13 @@ Tasks marked **(owner)** are written or decided by the project owner, not by Cla
 | M7 | Lossy compressors | **Reach most of Headroom's savings** | M6 |
 | M8 | ML detection and Kompress | Compress prose as Headroom does | M1 spike, M7 |
 | M9 | MCP and measurement | See and prove the savings | M6 |
-| M10 | Release 1.0 | Hand a pinned build to a company | all |
+| M10 | Release preparation | Build, check and publish a pinned release | M0 to M9 |
+| M11 | Same behaviour | Get Headroom's defaults and settings in the proxy | M10 |
+| M12 | Costs and dashboard | See savings in money, budgets and quota | M11 |
+| M13 | Durable setup | Use the plain `copilot` command, always through Svigrúm | M11 |
+| M14 | Memory and learning | Keep knowledge between sessions | M11 |
+| M15 | Other backends | Use the models of other providers and clouds | M11 |
+| M16 | Release 1.0 | Hand a complete build to a company | all |
 
 M4 can run in parallel with M5 to M7. M9 can run in parallel with M7 and M8.
 
@@ -50,18 +60,18 @@ Scale, from the same tag, tests included: SmartCrusher and TextCrusher together 
 - [x] Write the inventory as `svigrum-parity/inventory.tsv`: Headroom file, purpose, functions reached, Svigrúm module, milestone, status
 - [x] List every Headroom setting reachable from those paths, with its default (`settings.tsv`; 135 of 377 defaults are computed in code and marked "see source")
 - [x] **(owner)** Decide D1 to D5
-- [ ] **(owner)** Approve the exclusions the inventory proposes
+- [x] **(owner)** Decide the exclusions: by the rule above, 68 of the 128 proposed ones are ported after all (M11 to M15) and 60 are left out
 
 Decisions, all approved by the project owner:
 
 | Decision | Outcome |
 |---|---|
 | D1. Pinned version | v0.46.0, with no upgrade before M10 |
-| D2. Native mode (`COPILOT_API_URL`) | Ported in M4, only behind `--native`. With a GitHub login but no provider key, `wrap copilot` stops with an error naming `--subscription` and `--native`, where Headroom switches silently. This is an intended difference |
-| D3. Durable wrapping | After 1.0. In 1.0, `unwrap copilot` only stops the proxy, as in Headroom |
+| D2. Native mode (`COPILOT_API_URL`) | As in Headroom: chosen by itself when there is a GitHub login and no `COPILOT_PROVIDER_API_KEY` or `COPILOT_PROVIDER_BEARER_TOKEN`, or with `--native` |
+| D3. Durable wrapping | Ported in M13, before 1.0 |
 | D4. HTML | Passes through unchanged, matching the reference image. HTMLExtractor is an approved exclusion |
 | D5. Detection on Windows | Regex detector by default, as in Headroom. Magika is opt-in there |
-| D6. Kompress | Off by default, `SVIGRUM_KOMPRESS=1` turns it on. Chosen in M8 after measuring, not one of the decisions of M0: with Headroom's own code, 15 outputs of logs, searches and diffs shrank by 14% with it and by 26% without it, for up to 15 seconds each. It would also break the latency and memory targets |
+| D6. Kompress | On by default, as in Headroom. `SVIGRUM_DISABLE_KOMPRESS=1` turns it off, which saves time and memory: see the measurements in the README |
 
 **Exit gate**
 - Every inventory row has a milestone or an approved exclusion.
@@ -207,22 +217,90 @@ One compressor per session, each merged only when its corpus is green. Order: hi
 - Reported savings equal the difference between the requests recorded by the fake agent and by the fake provider.
 - With steering off, which is the default, no request is changed by it.
 
-## M10: Release 1.0
+## M10: Release preparation
 
-- [ ] Every inventory row is ported with a parity test, or excluded with approval. **(owner)** Every row has a status; those marked `excluded?` wait for approval
 - [x] All performance targets measured on native executables, including memory under 150 MB, and published. Latency and memory are at the edge of their targets, see the README
 - [x] Security review: loopback, token storage, logs, TLS, downloads
 - [x] Distroless non-root container image
 - [x] README: setup, settings mapping, intended differences, exclusions, licences
-- [ ] Release workflow: three executables, checksums, image digest. Written, and drafts a release when a tag such as `v1.0.0` is pushed; it has not run yet
+- [x] Release workflow: three executables, checksums, image digest. It runs for the first time in M16
 
 **Exit gate**
 - The full end-to-end suite passes against the exact files being released.
 - A new user goes from download to a compressed session using only the README.
 
-## After 1.0
+## M11: Same behaviour
 
-CodeCompressor, `learn`, `dashboard` and background service, durable wrapping, keychain storage, read-only TOIN, and upgrading the pinned Headroom version.
+- [x] Kompress on by default
+- [x] `wrap copilot` uses the GitHub login when there is no provider key
+- [ ] Run the real CLI in native mode, with a fake or a real GitHub; so far it stops before its first request
+- [ ] Go through "Intended differences" in the README and the `replaced` rows of the inventory: port what Headroom does, and keep only what the rule allows
+- [ ] Kompress settings: per API, and without the fallback
+- [ ] Repeat failed requests; request and token limits; answers from the cache, with Headroom's rules for when each applies
+- [ ] Headroom's policies for beta headers, session affinity and trusted upstreams
+- [ ] Settings that are off by default: read maturation, system compaction, lossless mode, model routing, staged activation
+- [ ] Bring back originals that the next request will need (`context_tracker`), and learn cache lifetimes
+- [ ] Every option of `headroom proxy` that affects Copilot CLI, and every endpoint of the proxy that answers for it
+- [ ] Every row of `settings.tsv` is honoured, or does not concern Copilot CLI
+
+**Exit gate**
+- Request-level parity: for the same sessions, Headroom and Svigrúm send the same bytes to the provider, or the README names the difference and what in the rule allows it.
+- Native mode answers a session of the real CLI.
+
+## M12: Costs and dashboard
+
+- [ ] Prices of the models, with cache reads and writes, and savings in money
+- [ ] Budgets that warn or block
+- [ ] Figures for each project, kept between runs
+- [ ] `/metrics`, `/stats-lifetime`, `/stats-history`, `/quota`, `/transformations/feed`
+- [ ] Quota of the GitHub subscription
+- [ ] The dashboard
+- [ ] Metrics and traces for a collector the user names, off by default
+
+**Exit gate**
+- For the same sessions, Headroom and Svigrúm report the same tokens and the same money.
+
+## M13: Durable setup
+
+- [ ] `init copilot`: hooks, provider variables and the plugin
+- [ ] `install` and `deploy` as a service on Linux, macOS and Windows, with `status`, `restart` and `remove`
+- [ ] `unwrap copilot` for a durable setup
+- [ ] Tokens from the macOS Keychain, the Linux Secret Service and the Windows Credential Manager
+- [ ] MCP over HTTP
+- [ ] `update`, from Svigrúm's own releases
+
+**Exit gate**
+- After a restart of the machine, the plain `copilot` command goes through Svigrúm, and removing the setup leaves every file as it was before.
+
+## M14: Memory and learning
+
+- [ ] `wrap copilot --memory`: store, search by meaning, and add what is relevant to requests
+- [ ] The memory tools, in requests and over MCP, and the `memory` command
+- [ ] Learning from traffic
+- [ ] TOIN and feedback from retrievals
+
+**Exit gate**
+- A fact from one session of the real CLI is used in the next.
+- For the same store and question, Headroom and Svigrúm find the same memories.
+
+## M15: Other backends
+
+- [ ] `--backend`, `--anyllm-provider` and `--region`: decide with the owner which providers are ported first, as Headroom reaches them through two large Python libraries
+- [ ] Redis for originals and sessions, and proxies that share them
+
+**Exit gate**
+- The real CLI completes a session with each ported backend.
+
+## M16: Release 1.0
+
+- [ ] Every inventory row is ported with a parity test, or excluded by the rule
+- [ ] Performance, memory and security are measured and reviewed again
+- [ ] **(owner)** One session with a real subscription
+- [ ] **(owner)** Push the version tag
+
+**Exit gate**
+- The full end-to-end suite passes against the exact files being released.
+- A new user goes from download to a compressed session using only the README.
 
 ## Main risks
 
@@ -230,6 +308,7 @@ CodeCompressor, `learn`, `dashboard` and background service, durable wrapping, k
 |---|---|
 | ONNX Runtime does not work in a native Windows executable | Spike in M1; TextCrusher fallback |
 | Headroom moves fast: 173 files under `headroom` and `crates` changed in the 17 days after v0.46.0 | Fixed pin until 1.0 |
+| M12 to M15 are about 30,000 lines of Python, more than what is ported so far | One milestone at a time, each usable by itself |
 | The router and proxy handlers hold many undocumented rules | Inventory in M0; request-level corpus in M2 |
 | Python and Java differ on regexes, Unicode, float formatting and JSON number output | Test these first in each port; compare bytes, not parsed values |
 | Copilot CLI changes its request format | Smoke test with the real CLI; refresh the captures |

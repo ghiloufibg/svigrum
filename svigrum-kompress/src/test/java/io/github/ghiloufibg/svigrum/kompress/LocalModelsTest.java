@@ -63,14 +63,7 @@ class LocalModelsTest {
   void a_model_that_cannot_be_loaded_is_tried_once_and_does_no_harm() throws Exception {
     final AtomicInteger attempts = new AtomicInteger();
     final Settings settings =
-        Settings.of(
-            Map.of(
-                "SVIGRUM_HOME",
-                folder.toString(),
-                "SVIGRUM_DETECT_BACKEND",
-                "magika",
-                "SVIGRUM_KOMPRESS",
-                "1"));
+        Settings.of(Map.of("SVIGRUM_HOME", folder.toString(), "SVIGRUM_DETECT_BACKEND", "magika"));
     try (Models models =
         LocalModels.open(
             settings,
@@ -89,11 +82,12 @@ class LocalModelsTest {
   }
 
   @Test
-  void kompress_must_be_switched_on_and_is_only_downloaded_for_long_texts() throws Exception {
+  void kompress_can_be_switched_off_and_is_only_downloaded_for_long_texts() throws Exception {
     final AtomicInteger attempts = new AtomicInteger();
-    for (final String enabled : new String[] {"0", "1"}) {
+    for (final String disabled : new String[] {"1", "0"}) {
       final Settings settings =
-          Settings.of(Map.of("SVIGRUM_HOME", folder.toString(), "SVIGRUM_KOMPRESS", enabled));
+          Settings.of(
+              Map.of("SVIGRUM_HOME", folder.toString(), "SVIGRUM_DISABLE_KOMPRESS", disabled));
       try (Models models =
           LocalModels.open(
               settings,
@@ -104,7 +98,7 @@ class LocalModelsTest {
         assertThat(models.prose().compress("a few words", "", "")).isEmpty();
         Thread.sleep(100);
         assertThat(attempts).hasValue(0);
-        if (enabled.equals("0")) {
+        if (disabled.equals("1")) {
           assertThat(models.prose().compress("a word ".repeat(50), "", "")).isEmpty();
           Thread.sleep(100);
           assertThat(attempts).hasValue(0);

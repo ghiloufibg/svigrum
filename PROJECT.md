@@ -14,6 +14,8 @@ Reproduce Headroom's behaviour for Copilot CLI as faithfully as possible — sam
 
 ## Scope: what is ported, adapted or left out
 
+**Everything Headroom covers for Copilot CLI is ported.** This rule of the project owner replaces the "Stretch goal" and "Left out" entries below where they disagree; `MILESTONES.md` has the resulting plan.
+
 Headroom supports about twenty agents, several deployment modes and ML-based compressors. Svigrúm's reference is **Headroom's `slim-nonroot` Docker image** (`ghcr.io/headroomlabs-ai/headroom:slim-nonroot`). It has exactly the same features as the default `latest` image — the proxy, MCP tools, SmartCrusher, the text and log compressors, and the local ONNX path for Kompress — on a minimal distroless base (no shell, no package manager), running as a non-root user. It does not include code compression (only in the `code` image tags), image compression, PyTorch, or memory backends. This is the recommended Headroom setup for Copilot CLI in a corporate environment, and Svigrúm reproduces both its features and its security posture. Svigrúm ports everything in that image that Copilot CLI traffic can reach, and drops what only serves other agents.
 
 | Headroom feature | Svigrúm |

@@ -7,7 +7,6 @@ import io.github.ghiloufibg.svigrum.copilot.ProviderType;
 import io.github.ghiloufibg.svigrum.copilot.Subscription;
 import io.github.ghiloufibg.svigrum.copilot.SubscriptionAuth;
 import io.github.ghiloufibg.svigrum.core.Settings;
-import io.github.ghiloufibg.svigrum.core.SvigrumAuthException;
 import io.github.ghiloufibg.svigrum.core.SvigrumConfigException;
 import io.github.ghiloufibg.svigrum.proxy.ProxyConfig;
 import io.github.ghiloufibg.svigrum.proxy.ProxyServer;
@@ -85,14 +84,18 @@ final class WrapCommand implements Callable<Integer> {
                           "Copilot CLI is not installed, or not on the PATH. Install it with: npm"
                               + " install -g @github/copilot"));
       if (access.subscription || access.nativeMode) {
-        return runWithGitHub(settings, executable);
+        return runWithGitHub(settings, executable, access.nativeMode);
+      }
+      if (usesGitHubLogin(settings)) {
+        System.err.println(
+            "svigrum: using your GitHub login; set COPILOT_PROVIDER_API_KEY to use a provider key");
+        return runWithGitHub(settings, executable, true);
       }
       return runWithOwnKey(settings, executable);
     }
 
     private int runWithOwnKey(final Settings settings, final Path executable) {
       final ProviderType provider = provider();
-      requireKey(settings, provider);
       final Optional<String> model = ByokLaunch.model(arguments, settings.environment());
       ByokLaunch.requireConcreteModel(model);
       if (model.isEmpty()) {
@@ -113,16 +116,16 @@ final class WrapCommand implements Callable<Integer> {
                   workingDirectoryName()));
     }
 
-    private static void requireKey(final Settings settings, final ProviderType provider) {
-      if (!ByokLaunch.hasKey(settings.environment(), provider)
-          && new Subscription(settings).hasLogin()) {
-        throw new SvigrumAuthException(
-            "No provider API key found, but there is a GitHub login. Add --subscription or"
-                + " --native to use your GitHub subscription, or set a provider key.");
-      }
+    /** Like Headroom: without a provider key of its own, the agent keeps its GitHub login. */
+    private boolean usesGitHubLogin(final Settings settings) {
+      return !providerType.equals("anthropic")
+          && settings.environment("COPILOT_PROVIDER_API_KEY").isEmpty()
+          && settings.environment("COPILOT_PROVIDER_BEARER_TOKEN").isEmpty()
+          && new Subscription(settings).hasLogin();
     }
 
-    private int runWithGitHub(final Settings settings, final Path executable) {
+    private int runWithGitHub(
+        final Settings settings, final Path executable, final boolean nativeMode) {
       if (providerType.equals("anthropic")) {
         throw new SvigrumConfigException(
             "--provider-type anthropic does not work with a GitHub subscription");
@@ -138,7 +141,7 @@ final class WrapCommand implements Callable<Integer> {
               .withOpenAiUrl(granted.apiUrl())
               .withAnthropicUrl(granted.apiUrl());
       try (SubscriptionAuth auth = SubscriptionAuth.forAccess(settings, granted)) {
-        if (access.nativeMode) {
+        if (nativeMode) {
           return run(
               settings,
               config,

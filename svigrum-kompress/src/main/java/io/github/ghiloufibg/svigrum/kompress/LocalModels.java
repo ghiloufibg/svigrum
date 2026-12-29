@@ -67,7 +67,7 @@ public final class LocalModels {
 
   private Models models() {
     return new Models(
-        settings.isOn("KOMPRESS") ? new Prose() : ProseCompressor.NONE,
+        settings.isOn("DISABLE_KOMPRESS") ? ProseCompressor.NONE : new Prose(),
         usesMagika(settings) ? new Kinds() : Models.NONE.kinds());
   }
 

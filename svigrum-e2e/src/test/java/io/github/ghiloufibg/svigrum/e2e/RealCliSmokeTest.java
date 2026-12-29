@@ -159,6 +159,22 @@ class RealCliSmokeTest {
     }
   }
 
+  /** Offline, the CLI then stops before its first request, so this only covers the choice. */
+  @Test
+  void without_a_provider_key_the_github_login_is_chosen() throws Exception {
+    try (FakeGitHub gitHub = FakeGitHub.start()) {
+      gitHub.modelRule(RealCliSmokeTest::answer);
+      final Map<String, String> login = new HashMap<>(gitHub.environment());
+      login.put("GITHUB_COPILOT_TOKEN", FakeGitHub.GITHUB_TOKEN);
+      final Process process = run(List.of("wrap", "copilot", "--port", "0"), "gpt-5", login);
+      final String output = new String(process.getInputStream().readAllBytes());
+      assertThat(process.waitFor(2, TimeUnit.MINUTES)).isTrue();
+      assertThat(output)
+          .contains("using your GitHub login", "Offline mode requires a local model provider")
+          .doesNotContain("fake-api-token");
+    }
+  }
+
   private Process start(
       final String upstream, final String provider, final String wireApi, final String model)
       throws IOException {
@@ -187,6 +203,7 @@ class RealCliSmokeTest {
         "PATH",
         System.getProperty("svigrum.agent.folder"),
         (path, agent) -> agent + File.pathSeparator + path);
+    environment.put("SVIGRUM_DISABLE_KOMPRESS", "1");
     environment.put("COPILOT_OFFLINE", "true");
     environment.put("HOME", folder.toString());
     environment.put("SVIGRUM_HOME", folder.resolve(".svigrum").toString());

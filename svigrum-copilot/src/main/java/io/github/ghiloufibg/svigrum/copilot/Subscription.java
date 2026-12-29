@@ -62,7 +62,8 @@ public final class Subscription {
 
   /** Whether any GitHub token is at hand. Nothing is checked with GitHub. */
   public boolean hasLogin() {
-    return !new TokenSources(settings, endpoints).all().isEmpty();
+    return API_TOKEN_VARIABLES.stream().anyMatch(name -> settings.environment(name).isPresent())
+        || !new TokenSources(settings, endpoints).all().isEmpty();
   }
 
   /** Finds the first token that GitHub accepts for the hosted models. */

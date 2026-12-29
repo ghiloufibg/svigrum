@@ -2,7 +2,7 @@
 
 A local proxy that compresses what GitHub Copilot CLI sends to its model provider. It is a Java port of [Headroom](https://github.com/headroomlabs-ai/headroom), built as a single native executable, with no telemetry.
 
-**Status: not released yet.** It compresses tool outputs such as logs, search results, diffs, JSON, tables and config files, and prose if you switch that on. What is left before 1.0 is in `MILESTONES.md`.
+**Status: not released yet.** It compresses tool outputs such as logs, search results, diffs, JSON, tables and config files, and prose. It aims to cover everything Headroom covers for Copilot CLI; what is still missing for that is in `MILESTONES.md`.
 
 Where Svigrúm leaves something out, it keeps the original for 30 minutes and gives the model a tool to get it back. The proxy answers that tool itself, so the agent never sees it. Files that the agent reads and your own messages stay as they are.
 
@@ -55,6 +55,8 @@ export COPILOT_PROVIDER_BASE_URL=http://127.0.0.1:8787   # with /v1 at the end f
 
 The image holds nothing but the executable, a few system libraries and certificates, and runs as user 65532. Inside, the proxy has to listen on all addresses, which it only does with a token or with this consent. Keep the `127.0.0.1` in `--publish`: it is what keeps other machines out. A company certificate is mounted and named with `SVIGRUM_CA_BUNDLE`.
 
+Without `COPILOT_PROVIDER_API_KEY`, `wrap copilot` uses your GitHub login if it finds one, like Headroom. Add `--provider-type anthropic` to use `ANTHROPIC_API_KEY` instead.
+
 **Subscription mode is untested against the real GitHub.** It passes with the real CLI against a fake GitHub. `wrap copilot --native`, which keeps the agent's own login and `/model` switching, has not run with the real CLI: it only starts after contacting GitHub.
 
 | Setting | Purpose |
@@ -70,7 +72,7 @@ The image holds nothing but the executable, a few system libraries and certifica
 | `SVIGRUM_OUTPUT_HOLDOUT` | Share of conversations that are left alone, such as `0.1`. `output-savings` needs it to compare |
 | `SVIGRUM_DETECT_BACKEND` | `magika` recognizes content with a small model (default on Linux and macOS), `regex` with rules (default on Windows) |
 | `SVIGRUM_OFFLINE=1` or `HF_HUB_OFFLINE=1` | Downloads nothing. Models that are already in `~/.svigrum/models` are still used |
-| `SVIGRUM_KOMPRESS=1` | Shortens prose with a language model, see "Models" |
+| `SVIGRUM_DISABLE_KOMPRESS=1` | Does not shorten prose with a language model, see "Models" |
 | `HF_ENDPOINT` | A mirror of `https://huggingface.co`, where Kompress comes from |
 | `ORT_DYLIB_PATH` | Your own copy of the ONNX Runtime library (1.17 or later) |
 | `ORT_STRATEGY=system` | Uses the ONNX Runtime library installed on the system |
@@ -99,11 +101,11 @@ These are downloaded into `~/.svigrum/models`, each when the first tool output n
 |---|---|---|
 | [ONNX Runtime](https://github.com/microsoft/onnxruntime) 1.26.0 | Runs the models on the processor | about 25 MB |
 | Google's [Magika](https://github.com/google/magika) | Recognizes the kind of content | 3 MB |
-| [Kompress-v2-base](https://huggingface.co/chopratejas/kompress-v2-base) (Apache 2.0) with the tokenizer of [ModernBERT](https://huggingface.co/answerdotai/ModernBERT-base) | Shortens prose of 64 words or more, if switched on | 276 MB |
+| [Kompress-v2-base](https://huggingface.co/chopratejas/kompress-v2-base) (Apache 2.0) with the tokenizer of [ModernBERT](https://huggingface.co/answerdotai/ModernBERT-base) | Shortens prose of 64 words or more | 276 MB |
 
 Every file must match a checksum that is built in, at each start. Requests never wait for a download: until a model is there, and if it cannot be had, rules recognize the content and prose is sent as it is. ONNX Runtime's own telemetry is switched off. Its C interface is called through Java's Foreign Function & Memory API, which works in the native executables on all three systems, so JNI is not used.
 
-Kompress is off unless `SVIGRUM_KOMPRESS=1` is set, because it needs seconds and much memory, and saves little on what tools usually write: see "Measurements". One request spends at most 15 seconds on it, and what is not finished by then is sent as it is. On a machine that needs more than 5 seconds for a short text, it is not used at all.
+Kompress is on, as in Headroom. It needs seconds and about 830 MB of memory, and saves little on what tools usually write: see "Measurements". `SVIGRUM_DISABLE_KOMPRESS=1` turns it off. One request spends at most 15 seconds on it, and what is not finished by then is sent as it is. On a machine that needs more than 5 seconds for a short text, it is not used at all.
 
 For a machine without access to the internet, copy `~/.svigrum/models` from another one with the same system.
 
@@ -135,7 +137,6 @@ The parity tests compare the output with recorded answers of Headroom, in `svigr
 
 | Difference | Reason |
 |---|---|
-| `wrap copilot` never switches to a GitHub login by itself | Subscription use must be explicit |
 | Native executables on macOS do not read the Keychain's certificates: name them with `SVIGRUM_CA_BUNDLE` | GraalVM does not include that code |
 | With `--subscription`, the agent gets a placeholder key and only the proxy holds the token | Programs started by the agent inherit its environment |
 | Tokens in operating system secret stores, and the version of an installed VS Code extension, are not read | `copilot-auth login` and the variables cover the need |
@@ -144,7 +145,6 @@ The parity tests compare the output with recorded answers of Headroom, in `svigr
 | Failed requests are not repeated, not limited in number, and not answered from a cache | The agent repeats them itself, and sees every answer as the provider gave it |
 | `HEADROOM_TLS_STRICT` has no effect. Certificates are always checked | It relaxes a check of OpenSSL that Java does not make, so company certificates work without it |
 | Requests from web pages are refused | A page could otherwise use the local proxy |
-| Kompress, the model that shortens prose, is off unless `SVIGRUM_KOMPRESS=1` is set | With it, Headroom itself was slower by seconds for each large output, and on logs, search results and diffs it saved less than without it. When it is on, the result is the same as Headroom's |
 | HTML passes through unchanged | Headroom's reference image does not include its HTML extractor either |
 | Numbers in JSON objects that follow each other without commas keep their digits | Headroom rewrites `1.10` as `1.1` |
 | JSON from search and file tools is minified without rewriting its numbers | Headroom writes `7.50` as `7.5` |
@@ -170,7 +170,9 @@ The parity tests compare the output with recorded answers of Headroom, in `svigr
 
 ## Not included
 
-Headroom's support for other agents, IDEs and cloud gateways; memory; image compression; the dashboard and the `learn` command; prices and budgets; telemetry; rate limits and the answer cache; compression of source code, which Headroom's reference image lacks as well. `svigrum-parity/inventory.tsv` gives the reason for each file.
+Never: support for other agents and IDEs, reports to Headroom's makers, and what Headroom's reference image lacks as well: compression of images and source code, and HTML extraction.
+
+Not yet, see M11 to M15 in `MILESTONES.md`: prices, budgets and the dashboard; durable setup; memory; other backends; rate limits, repeated requests and the answer cache. `svigrum-parity/inventory.tsv` has the state of each file of Headroom.
 
 ## Licence
 
@@ -183,7 +185,7 @@ Apache 2.0, as Headroom. See `LICENSE` and `NOTICE`. A ported file starts with:
 
 ## Measurements
 
-Native Linux x64 executable, on a shared 4-core cloud machine with a local upstream. The sessions are synthetic: 20 with 30 requests each, whose tool outputs of 80 to 20,000 characters are logs, search results, diffs and JSON. Real traffic was not measured. The first 60 requests count as warm-up.
+Native Linux x64 executable, on a shared 4-core cloud machine with a local upstream. The sessions are synthetic: 20 with 30 requests each, whose tool outputs of 80 to 20,000 characters are logs, search results, diffs and JSON. Real traffic was not measured. The first 60 requests count as warm-up. The first table is without Kompress.
 
 | Measure | Target | Result |
 |---|---|---|
@@ -196,7 +198,7 @@ Native Linux x64 executable, on a shared 4-core cloud machine with a local upstr
 
 About 3 ms per new output, and most of the time of JSON with many parts, are spent in the Magika model. `SVIGRUM_DETECT_BACKEND=regex` avoids that: 10.7 ms and 35 ms with large outputs, and 74 MB.
 
-With `SVIGRUM_KOMPRESS=1`, on the same machine and with fewer sessions, as they take so long:
+With Kompress, on the same machine and with fewer sessions, as they take so long:
 
 | Sessions | Added latency, median / 95th percentile | Bytes forwarded | Highest memory |
 |---|---|---|---|
