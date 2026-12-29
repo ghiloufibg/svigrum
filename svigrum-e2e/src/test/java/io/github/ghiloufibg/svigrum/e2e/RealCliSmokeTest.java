@@ -268,7 +268,6 @@ class RealCliSmokeTest {
         "PATH",
         System.getProperty("svigrum.agent.folder"),
         (path, agent) -> agent + File.pathSeparator + path);
-    environment.put("SVIGRUM_DISABLE_KOMPRESS", "1");
     environment.put("COPILOT_OFFLINE", "true");
     environment.put("HOME", folder.toString());
     environment.put("SVIGRUM_HOME", folder.resolve(".svigrum").toString());

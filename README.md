@@ -2,7 +2,7 @@
 
 A local proxy that compresses what GitHub Copilot CLI sends to its model provider. It is a Java port of [Headroom](https://github.com/headroomlabs-ai/headroom), built as a single native executable, with no telemetry.
 
-**Status: not released yet.** It compresses tool outputs such as logs, search results, diffs, JSON, tables and config files, and prose. What is left before 1.0 is in `MILESTONES.md`.
+**Status: not released yet.** It compresses tool outputs such as logs, search results, diffs, JSON, tables and config files, and optionally prose. What is left before 1.0 is in `MILESTONES.md`.
 
 Where Svigrúm leaves something out, it keeps the original for 30 minutes and gives the model a tool to get it back. The proxy answers that tool itself, so the agent never sees it. Files that the agent reads and your own messages stay as they are.
 
@@ -88,7 +88,7 @@ Without `COPILOT_PROVIDER_API_KEY`, `wrap copilot` uses your GitHub login if it 
 | `SVIGRUM_RETRY_MAX_ATTEMPTS`, `SVIGRUM_RETRY_BASE_DELAY_MS`, `SVIGRUM_RETRY_MAX_DELAY_MS` | How often a request to a model is tried when the provider is overloaded or unreachable (3), and the shortest and longest wait in between (1000 and 30000) |
 | `SVIGRUM_RPM`, `SVIGRUM_TPM` | Requests (60) and tokens (unlimited) that each caller may send in a minute |
 | `SVIGRUM_NO_RATE_LIMIT=1` | No such limits |
-| `SVIGRUM_DISABLE_KOMPRESS=1` | Does not shorten prose with a language model, see "Models" |
+| `SVIGRUM_KOMPRESS=1` | Shortens prose with a language model, see "Models" |
 | `HF_ENDPOINT` | A mirror of `https://huggingface.co`, where Kompress comes from |
 | `ORT_DYLIB_PATH` | Your own copy of the ONNX Runtime library (1.17 or later) |
 | `ORT_STRATEGY=system` | Uses the ONNX Runtime library installed on the system |
@@ -136,12 +136,12 @@ These are downloaded into `~/.svigrum/models`, each when it is first needed:
 |---|---|---|
 | [ONNX Runtime](https://github.com/microsoft/onnxruntime) 1.26.0 | Runs the models on the processor | about 25 MB |
 | Google's [Magika](https://github.com/google/magika) | Recognizes the kind of content | 3 MB |
-| [Kompress-v2-base](https://huggingface.co/chopratejas/kompress-v2-base) (Apache 2.0) with the tokenizer of [ModernBERT](https://huggingface.co/answerdotai/ModernBERT-base) | Shortens prose of 64 words or more | 276 MB |
+| [Kompress-v2-base](https://huggingface.co/chopratejas/kompress-v2-base) (Apache 2.0) with the tokenizer of [ModernBERT](https://huggingface.co/answerdotai/ModernBERT-base) | Shortens prose of 64 words or more, only with `SVIGRUM_KOMPRESS=1` | 276 MB |
 | [all-MiniLM-L6-v2](https://huggingface.co/Qdrant/all-MiniLM-L6-v2-onnx) (Apache 2.0), only with `--memory` | Finds memories that fit a question | 91 MB |
 
 Every file must match a checksum that is built in, at each start. Requests never wait for a download: until a model is there, and if it cannot be had, rules recognize the content and prose is sent as it is. ONNX Runtime's own telemetry is switched off. Its C interface is called through Java's Foreign Function & Memory API, which works in the native executables on all three systems, so JNI is not used.
 
-Kompress is on, as in Headroom. It needs seconds and about 830 MB of memory, and saves little on what tools usually write: see "Measurements". `SVIGRUM_DISABLE_KOMPRESS=1` turns it off. One request spends at most 15 seconds on it, and what is not finished by then is sent as it is. On a machine that needs more than 5 seconds for a short text, it is not used at all.
+Kompress is off, because it needs seconds and about 830 MB of memory, and saves little on what tools usually write: see "Measurements". `SVIGRUM_KOMPRESS=1` turns it on, and without it the model is not downloaded. One request spends at most 15 seconds on it, and what is not finished by then is sent as it is. On a machine that needs more than 5 seconds for a short text, it is not used at all.
 
 For a machine without access to the internet, copy `~/.svigrum/models` from another one with the same system.
 
@@ -204,6 +204,7 @@ The parity tests compare the output with recorded answers of Headroom, in `svigr
 | The tokens of a model's reasoning do not count as output that steering can shorten | The instruction is about the text |
 | Memories are kept in a text file for each project, without a graph of relationships | Headroom uses two databases per project. Entities can still be searched for |
 | Memories are searched for with the question alone, once per question | Headroom adds recent tool output, with which our test questions no longer found the right memory, and searches again for each request, which changes what the provider has cached |
+| Kompress is off unless switched on | In our measurements it cost seconds and saved little |
 | MCP: tools named `compress`, `retrieve` and `stats`, over standard input and output only, without Headroom's file reader | `PROJECT.md` |
 | No telemetry, update check or usage polling | Only the provider, GitHub sign-in and model downloads are contacted |
 

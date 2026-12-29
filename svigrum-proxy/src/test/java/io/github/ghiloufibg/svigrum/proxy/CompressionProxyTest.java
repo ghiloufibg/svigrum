@@ -49,14 +49,7 @@ class CompressionProxyTest {
   void startServers() {
     provider = FakeProvider.start();
     final Settings settings =
-        Settings.of(
-            Map.of(
-                "SVIGRUM_DISABLE_KOMPRESS",
-                "1",
-                "SVIGRUM_HOME",
-                home.toString(),
-                "SVIGRUM_DETECT_BACKEND",
-                "regex"));
+        Settings.of(Map.of("SVIGRUM_HOME", home.toString(), "SVIGRUM_DETECT_BACKEND", "regex"));
     proxy =
         ProxyServer.start(
             ProxyConfig.from(settings).withPort(0).withOpenAiUrl(provider.url()), settings);
@@ -305,7 +298,6 @@ class CompressionProxyTest {
     final Settings settings =
         Settings.of(
             Map.of(
-                "SVIGRUM_DISABLE_KOMPRESS", "1",
                 "SVIGRUM_HOME", home.toString(),
                 "SVIGRUM_DETECT_BACKEND", "regex",
                 "SVIGRUM_BUDGET", "0.10"));

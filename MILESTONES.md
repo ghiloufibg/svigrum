@@ -69,7 +69,7 @@ Decisions, all approved by the project owner:
 | D3. Durable wrapping | `init copilot` adds a function to the shell profile (M12), without Headroom's background service, hooks and plugin |
 | D4. HTML | Passes through unchanged, matching the reference image. HTMLExtractor is an approved exclusion |
 | D5. Detection on Windows | Regex detector by default, as in Headroom. Magika is opt-in there |
-| D6. Kompress | On by default, as in Headroom. `SVIGRUM_DISABLE_KOMPRESS=1` turns it off, which saves time and memory: see the measurements in the README |
+| D6. Kompress | Off by default, unlike in Headroom: it cost seconds and saved little, see the measurements in the README. `SVIGRUM_KOMPRESS=1` turns it on |
 
 **Exit gate**
 - Every inventory row has a milestone or an approved exclusion.
@@ -229,7 +229,7 @@ One compressor per session, each merged only when its corpus is green. Order: hi
 
 ## M11: Same behaviour
 
-- [x] Kompress on by default
+- [x] Kompress on by default. Off again since the measurements of M13 (D6)
 - [x] `wrap copilot` uses the GitHub login when there is no provider key
 - [x] Repeat failed requests; request and token limits
 - [x] Go through the inventory by the rule: every row is ported, replaced, planned or excluded with a reason

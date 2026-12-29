@@ -118,7 +118,7 @@ Kompress is Headroom's ML text compressor: a Hugging Face model (Kompress-v2-bas
 - **Inference** runs on the CPU, with the same thresholds and gates as Headroom (`min_input_words` floor, size gate with TextCrusher fallback).
 - **Policy**: Kompress is lossy, so it only runs when the request's compression policy allows lossy compression. Headroom's documentation describes subscription traffic as lossless-only, which would mean Kompress does not run for Copilot subscription sessions; the ported policy constants decide, and the parity tests confirm.
 - **Offline and corporate settings**, mirroring Headroom's: pre-provisioned runtime library path (`ORT_DYLIB_PATH`) or system library (`ORT_STRATEGY=system`), offline mode for the model (`HF_HUB_OFFLINE`), and a custom download host (`HF_ENDPOINT`) for an internal mirror. If neither the runtime nor the model can be obtained, Svigrúm logs it once, routes prose to TextCrusher, and keeps working.
-- **No download at all unless needed**: nothing is fetched until the first request that would use Kompress.
+- **No download at all unless needed**: Kompress is off by default (`SVIGRUM_KOMPRESS=1` turns it on), and nothing is fetched until the first request that would use it.
 
 ### CCR: reversible compression
 - Every lossy compression stores the original content in a local store, keyed by a short SHA-256-based hash, with a default time-to-live of 30 minutes.

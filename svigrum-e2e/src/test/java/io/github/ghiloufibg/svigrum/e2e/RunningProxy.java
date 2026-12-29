@@ -57,7 +57,6 @@ final class RunningProxy implements AutoCloseable {
     arguments.addAll(List.of(options));
     final ProcessBuilder builder =
         new ProcessBuilder(command(arguments.toArray(String[]::new))).redirectError(log);
-    builder.environment().put("SVIGRUM_DISABLE_KOMPRESS", "1");
     builder.environment().putAll(settings);
     final Process process = builder.start();
     final BufferedReader output = process.inputReader();
