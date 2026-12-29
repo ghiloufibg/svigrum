@@ -13,6 +13,7 @@ import java.time.Duration;
 import java.util.HashMap;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.CleanupMode;
 import org.junit.jupiter.api.io.TempDir;
 
 class SubscriptionSessionTest {
@@ -22,7 +23,9 @@ class SubscriptionSessionTest {
   private static final Duration LONG_TOOL_CALL = Duration.ofSeconds(4);
   private static final String EXCHANGE = "/copilot_internal/v2/token";
 
-  @TempDir private Path folder;
+  /** Windows may hold the log for a moment after the proxy has ended. */
+  @TempDir(cleanup = CleanupMode.NEVER)
+  private Path folder;
 
   @Test
   void a_session_survives_a_token_renewal_and_leaks_no_token() throws Exception {

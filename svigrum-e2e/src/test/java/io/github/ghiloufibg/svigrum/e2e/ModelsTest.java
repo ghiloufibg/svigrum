@@ -17,6 +17,7 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
+import org.junit.jupiter.api.io.CleanupMode;
 import org.junit.jupiter.api.io.TempDir;
 
 /** Downloads the real models into the given folder, or uses those that are there. */
@@ -26,7 +27,9 @@ class ModelsTest {
 
   private static final String OUTPUT = "def answer():\n    return 42\n\n".repeat(200);
 
-  @TempDir private Path folder;
+  /** Windows may hold the log for a moment after the proxy has ended. */
+  @TempDir(cleanup = CleanupMode.NEVER)
+  private Path folder;
 
   private Map<String, String> settings(final FakeProvider provider) {
     return new HashMap<>(
