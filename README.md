@@ -36,7 +36,7 @@ svigrum doctor --network   # checks the installation, keys, certificates and con
 ```
 
 ```bash
-svigrum savings          # input tokens that were not sent, and the money
+svigrum savings          # input tokens that were not sent, and the money; --json or --csv for a program or a spreadsheet
 svigrum dashboard        # the same as a page for your browser; a running proxy also has it at /dashboard
 svigrum perf             # how long compression took
 svigrum output-savings   # whether steering made answers shorter
@@ -70,6 +70,13 @@ export COPILOT_PROVIDER_BASE_URL=http://127.0.0.1:8787   # with /v1 at the end f
 ```
 
 Two images are published, each for `linux/amd64` and `linux/arm64`. `ghcr.io/ghiloufibg/svigrum:<version>` holds the native executable and starts fastest. `ghcr.io/ghiloufibg/svigrum:<version>-jvm` runs the Java application on a JRE 25 of the same distroless base, as the same user, for those who want a JVM: its heap follows the memory limit of the container (70%), and it ends when it runs out of memory.
+
+| Image | Memory when idle | Starts as |
+|---|---|---|
+| native (`<version>`) | about 29 MB | an executable |
+| Java (`<version>-jvm`) | about 144 MB | a JVM, which takes longer to start |
+
+Measured once on amd64 with Docker Desktop; yours will differ.
 
 The image holds nothing but the executable, a few system libraries and certificates, and runs as user 65532. Inside, the proxy has to listen on all addresses, which it only does with a token or with this consent. Keep the `127.0.0.1` in `--publish`: it is what keeps other machines out. A company certificate is mounted and named with `SVIGRUM_CA_BUNDLE`.
 

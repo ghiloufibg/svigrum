@@ -12,6 +12,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.concurrent.Callable;
 import picocli.CommandLine.Command;
 import picocli.CommandLine.Option;
@@ -33,6 +34,11 @@ final class SavingsCommand implements Callable<Integer> {
   @Option(names = "--json", description = "Print JSON.")
   private boolean json;
 
+  @Option(
+      names = "--csv",
+      description = "Print one line for each day and model, for a spreadsheet.")
+  private boolean csv;
+
   @Option(names = "--reset", description = "Delete all recorded figures, those of perf included.")
   private boolean reset;
 
@@ -46,7 +52,9 @@ final class SavingsCommand implements Callable<Integer> {
     }
     final Instant now = Instant.now();
     final List<RequestRecord> entries = log.since(now.minus(Duration.ofDays(days)));
-    if (json) {
+    if (csv) {
+      printCsv(entries);
+    } else if (json) {
       System.out.println(JsonWriter.pretty(Report.of(entries, ZoneId.systemDefault())));
     } else if (entries.isEmpty()) {
       System.out.println("Nothing recorded in the last " + days + " days");
@@ -54,6 +62,42 @@ final class SavingsCommand implements Callable<Integer> {
       print(entries, now);
     }
     return 0;
+  }
+
+  /** Day and model, one line each, with no price where none is known rather than a false zero. */
+  private static void printCsv(final List<RequestRecord> entries) {
+    System.out.println(
+        "date,model,requests,input_tokens,tokens_saved,percent_saved,cost_usd,saved_usd");
+    final DateTimeFormatter day = DateTimeFormatter.ISO_LOCAL_DATE;
+    Report.groups(
+            entries,
+            entry -> day.format(entry.time().atZone(ZoneId.systemDefault())) + "\t" + entry.model())
+        .entrySet()
+        .stream()
+        .sorted(Map.Entry.comparingByKey())
+        .forEach(
+            group -> {
+              final String[] key = group.getKey().split("\t", 2);
+              final Totals totals = Totals.of(group.getValue());
+              final boolean isUnpriced = totals.unpriced() == totals.requests();
+              System.out.println(
+                  String.join(
+                      ",",
+                      key[0],
+                      quoted(key[1]),
+                      Long.toString(totals.requests()),
+                      Long.toString(totals.tokens()),
+                      Long.toString(totals.saved()),
+                      String.format(Locale.ROOT, "%.1f", totals.percent()),
+                      isUnpriced ? "" : String.format(Locale.ROOT, "%.4f", totals.paid()),
+                      isUnpriced ? "" : String.format(Locale.ROOT, "%.4f", totals.savedMoney())));
+            });
+  }
+
+  private static String quoted(final String value) {
+    return value.contains(",") || value.contains("\"")
+        ? "\"" + value.replace("\"", "\"\"") + "\""
+        : value;
   }
 
   private void print(final List<RequestRecord> entries, final Instant now) {
