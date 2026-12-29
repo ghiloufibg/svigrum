@@ -95,6 +95,43 @@ jobs:
           docker logs svigrum
           docker stop svigrum
 
+  # The program as a jar for a JDK, and the image that runs it.
+  jvm:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 25
+          cache: maven
+      - name: Build the jar
+        run: mvn -B -Pjvm package -DskipTests -pl svigrum-cli -am
+      - name: Name the jar as it is released
+        run: cp svigrum-cli/target/svigrum-cli-*-all.jar svigrum-jvm.jar
+      - uses: actions/upload-artifact@v7
+        with:
+          name: svigrum-jvm.jar
+          path: svigrum-jvm.jar
+          if-no-files-found: error
+      - name: Build the image
+        run: |
+          cp svigrum-jvm.jar svigrum.jar
+          docker build --file Dockerfile.jvm --tag svigrum-jvm .
+      - name: It refuses to serve everyone
+        run: |
+          if docker run --rm svigrum-jvm; then exit 1; fi
+      - name: It serves requests without root, a writable system or a shell
+        run: |
+          docker run --detach --name svigrum-jvm --read-only --cap-drop ALL --tmpfs /home/nonroot/.svigrum \
+            --env SVIGRUM_PROXY_TOKEN=test --publish 127.0.0.1:8788:8787 svigrum-jvm
+          curl --retry 30 --retry-delay 1 --retry-all-errors --fail --silent http://127.0.0.1:8788/health
+          test "$(docker inspect --format '{{.Config.User}}' svigrum-jvm)" = 65532
+          test "$(curl --silent --output /dev/null --write-out '%{http_code}' http://127.0.0.1:8788/stats)" = 401
+          curl --fail --silent --header "Authorization: Bearer test" http://127.0.0.1:8788/stats
+          docker logs svigrum-jvm
+          docker stop svigrum-jvm
+
   real-cli:
     runs-on: ubuntu-latest
     steps:

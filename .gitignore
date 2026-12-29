@@ -5,3 +5,4 @@ claudedocs/
 *.iml
 __pycache__/
 /linux/
+/svigrum.jar

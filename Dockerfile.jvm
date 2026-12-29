@@ -1,0 +1,13 @@
+# The same program as a Java application, for those who prefer a JVM to the native executable.
+# Expects svigrum.jar next to it, as built by CI with `mvn -Pjvm package`: see .github/workflows.
+FROM gcr.io/distroless/java25-debian13:nonroot@sha256:1824306a43ade0e23658a606e8b6bd4422778a5e5d437cfc7c4035dce32396ca
+# 755, because the mode also applies to /app, which the non-root user has to enter.
+COPY --chmod=755 svigrum.jar /app/svigrum.jar
+# Inside a container, only this address can be published. The proxy still refuses to start without
+# a token or SVIGRUM_ALLOW_UNAUTHENTICATED_BIND=1.
+ENV SVIGRUM_HOST=0.0.0.0
+EXPOSE 8787
+# The heap follows the memory that the container is given. A process that runs out of memory ends,
+# so that the orchestrator starts it again, instead of staying up and failing every request.
+ENTRYPOINT ["java", "-XX:MaxRAMPercentage=70", "-XX:+ExitOnOutOfMemoryError", "-jar", "/app/svigrum.jar"]
+CMD ["proxy"]
