@@ -72,6 +72,52 @@
   </build>
 
   <profiles>
+    <!-- mvn -Pjvm package: one jar that runs on a JDK 25, as java -jar svigrum-cli/target/svigrum-cli-<version>-all.jar -->
+    <profile>
+      <id>jvm</id>
+      <build>
+        <plugins>
+          <plugin>
+            <groupId>org.apache.maven.plugins</groupId>
+            <artifactId>maven-shade-plugin</artifactId>
+            <version>3.6.2</version>
+            <executions>
+              <execution>
+                <goals>
+                  <goal>shade</goal>
+                </goals>
+                <phase>package</phase>
+                <configuration>
+                  <shadedArtifactAttached>true</shadedArtifactAttached>
+                  <shadedClassifierName>all</shadedClassifierName>
+                  <createDependencyReducedPom>false</createDependencyReducedPom>
+                  <transformers>
+                    <transformer implementation="org.apache.maven.plugins.shade.resource.ManifestResourceTransformer">
+                      <mainClass>io.github.ghiloufibg.svigrum.cli.Main</mainClass>
+                      <manifestEntries>
+                        <Multi-Release>true</Multi-Release>
+                        <!-- Allows the native calls of ONNX Runtime without a command-line option. -->
+                        <Enable-Native-Access>ALL-UNNAMED</Enable-Native-Access>
+                      </manifestEntries>
+                    </transformer>
+                  </transformers>
+                  <filters>
+                    <filter>
+                      <artifact>*:*</artifact>
+                      <excludes>
+                        <exclude>META-INF/*.SF</exclude>
+                        <exclude>META-INF/*.DSA</exclude>
+                        <exclude>META-INF/*.RSA</exclude>
+                      </excludes>
+                    </filter>
+                  </filters>
+                </configuration>
+              </execution>
+            </executions>
+          </plugin>
+        </plugins>
+      </build>
+    </profile>
     <profile>
       <id>native</id>
       <build>

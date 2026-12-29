@@ -150,6 +150,8 @@ For a machine without access to the internet, copy `~/.svigrum/models` from anot
 ```bash
 mvn verify                      # Java 25
 mvn -Pnative package            # GraalVM for JDK 25; writes svigrum-cli/target/svigrum
+mvn -Pjvm package -DskipTests   # a plain JDK 25 instead: writes svigrum-cli/target/svigrum-cli-<version>-all.jar
+java -jar svigrum-cli/target/svigrum-cli-<version>-all.jar proxy   # any command works the same way
 mkdir -p linux/amd64 && cp svigrum-cli/target/svigrum linux/amd64/svigrum   # linux/arm64 on an arm machine
 docker build -t svigrum .
 mvn verify -Dsvigrum.agent.folder=<folder containing copilot>   # adds tests with the real CLI
