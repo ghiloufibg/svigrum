@@ -21,8 +21,16 @@ final class UpstreamRoute {
       final boolean anthropic,
       final boolean gitHub) {
     final URI base = anthropic ? config.anthropicUrl() : config.openAiUrl();
+    // A path such as "@other.example/x" would turn the host of the base into a user name.
+    if (!rawPath.startsWith("/")) {
+      throw new IllegalArgumentException("The path of a request has to start with a slash");
+    }
     final String address = join(base, rawPath, gitHub);
-    return URI.create(query == null ? address : address + "?" + query);
+    final URI target = URI.create(query == null ? address : address + "?" + query);
+    if (!base.getRawAuthority().equalsIgnoreCase(target.getRawAuthority())) {
+      throw new IllegalArgumentException("A request cannot choose its own upstream");
+    }
+    return target;
   }
 
   private static String join(final URI base, final String path, final boolean gitHub) {

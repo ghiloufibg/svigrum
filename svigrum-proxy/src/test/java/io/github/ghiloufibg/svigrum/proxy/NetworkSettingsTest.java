@@ -63,6 +63,21 @@ class NetworkSettingsTest {
     assertThat(UpstreamRoute.resolve(config, path, null, false, gitHub)).hasToString(expected);
   }
 
+  @ParameterizedTest
+  @CsvSource({"@other.example/v1/models", ":80@other.example/x", "other.example/x", "''"})
+  void a_request_cannot_choose_its_upstream(final String path) {
+    final ProxyConfig config = ProxyConfig.from(Settings.of(Map.of()));
+    assertThatThrownBy(() -> UpstreamRoute.resolve(config, path, null, false, false))
+        .isInstanceOf(IllegalArgumentException.class);
+  }
+
+  @Test
+  void a_path_with_two_slashes_stays_on_the_upstream() {
+    final ProxyConfig config = ProxyConfig.from(Settings.of(Map.of()));
+    assertThat(UpstreamRoute.resolve(config, "//other.example/x", null, false, false).getHost())
+        .isEqualTo("api.openai.com");
+  }
+
   @Test
   void an_invalid_upstream_is_refused() {
     final ProxyConfig config = ProxyConfig.from(Settings.of(Map.of()));
