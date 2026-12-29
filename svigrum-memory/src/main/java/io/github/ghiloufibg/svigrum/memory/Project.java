@@ -44,7 +44,7 @@ public record Project(String key, String name) {
   }
 
   private static Project named(final String path) {
-    final String name = path.replaceAll("[/\\\\]+$", "").replaceFirst("^.*[/\\\\]", "");
+    final String name = path.replaceAll("[/\\\\]+$", "").replaceFirst("^.*[/\\\\]|^[A-Za-z]:$", "");
     final String safe = name.replaceAll("[^A-Za-z0-9._-]+", "-").replaceAll("^[-._]+|[-._]+$", "");
     final String shortened = safe.substring(0, Math.min(safe.length(), MAX_NAME));
     return new Project(

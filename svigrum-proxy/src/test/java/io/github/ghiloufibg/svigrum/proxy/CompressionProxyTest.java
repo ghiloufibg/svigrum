@@ -168,7 +168,7 @@ class CompressionProxyTest {
     assertThat(lastForwarded()).isEqualTo(body);
     post("/v1/chat/completions", body, "X-Headroom-Bypass", "TRUE");
     assertThat(lastForwarded()).isEqualTo(body);
-    assertThat(new RequestLog(home).since(Instant.EPOCH)).isEmpty();
+    assertThat(recorded()).isEmpty();
   }
 
   @Test
@@ -193,7 +193,7 @@ class CompressionProxyTest {
     post("/v1/chat/completions", chat("A very secret question"));
     post("/v1/chat/completions", chat("A question that fails"));
 
-    final List<RequestRecord> entries = new RequestLog(home).since(Instant.EPOCH);
+    final List<RequestRecord> entries = recorded();
     assertThat(entries).hasSize(1);
     final RequestRecord entry = entries.getFirst();
     assertThat(entry.model()).isEqualTo("gpt-5");
@@ -230,7 +230,7 @@ class CompressionProxyTest {
     post("/v1/chat/completions", chat("Second"));
     assertThat(lastForwarded()).contains("You are an agent.\\n\\n<headroom_output_shaping>");
 
-    assertThat(new RequestLog(home).since(Instant.EPOCH))
+    assertThat(recorded())
         .extracting(entry -> entry.answer().map(RequestRecord.Answer::tokens).orElse(0))
         .containsExactly(0, 0, 15);
   }
@@ -250,7 +250,7 @@ class CompressionProxyTest {
         "/admin/runtime-env", "{\"SVIGRUM_OUTPUT_SHAPER\":\"1\",\"SVIGRUM_OUTPUT_HOLDOUT\":\"1\"}");
     post("/v1/chat/completions", chat("Anything"));
     assertThat(lastForwarded()).doesNotContain("output_shaping");
-    assertThat(new RequestLog(home).since(Instant.EPOCH).getFirst().answer())
+    assertThat(recorded().getFirst().answer())
         .contains(new RequestRecord.Answer(true, "gpt|unknown|s|tools", 20));
   }
 
@@ -258,9 +258,20 @@ class CompressionProxyTest {
   void the_project_and_what_the_provider_charges_for_are_recorded() throws Exception {
     provider.reply(paidAnswer());
     post("/p/my%20shop/v1/chat/completions", chat("Why?"));
-    final RequestRecord entry = new RequestLog(home).since(Instant.EPOCH).getFirst();
+    final RequestRecord entry = recorded().getFirst();
     assertThat(entry.project()).isEqualTo("my shop");
     assertThat(entry.usage()).contains(new Usage(400_000, 600_000, 0, 0, 1000));
+  }
+
+  /** The proxy writes the figures after the end of an answer, which the agent may see first. */
+  private List<RequestRecord> recorded() throws InterruptedException {
+    final Instant end = Instant.now().plusSeconds(10);
+    List<RequestRecord> entries = new RequestLog(home).since(Instant.EPOCH);
+    while (entries.isEmpty() && Instant.now().isBefore(end)) {
+      Thread.sleep(5);
+      entries = new RequestLog(home).since(Instant.EPOCH);
+    }
+    return entries;
   }
 
   private static Reply paidAnswer() {
@@ -276,6 +287,7 @@ class CompressionProxyTest {
   void the_dashboard_is_served_to_this_machine_only() throws Exception {
     provider.reply(paidAnswer());
     post("/p/shop/v1/chat/completions", chat("Why?"));
+    recorded();
     final HttpResponse<String> page = get("/dashboard");
     assertThat(page.body()).contains("<title>Svigr\u00fam savings</title>").doesNotContain("http");
     assertThat(page.headers().firstValue("Content-Security-Policy").orElse(""))
@@ -303,7 +315,7 @@ class CompressionProxyTest {
             ProxyConfig.from(settings).withPort(0).withOpenAiUrl(provider.url()), settings);
     assertThat(post("/v1/chat/completions", chat("Why?"), "X-Svigrum-Bypass", "true").statusCode())
         .isEqualTo(200);
-    assertThat(new RequestLog(home).since(Instant.EPOCH)).hasSize(1);
+    assertThat(recorded()).hasSize(1);
     Thread.sleep(2100);
     final HttpResponse<String> refused = post("/v1/chat/completions", chat("Again"));
     assertThat(refused.statusCode()).isEqualTo(429);
