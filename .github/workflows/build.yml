@@ -71,23 +71,17 @@ jobs:
           name: ${{ matrix.released }}
           path: ${{ matrix.released }}
           if-no-files-found: error
-
-  image:
-    needs: native
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/download-artifact@v8
-        with:
-          name: svigrum-linux-x64
       - name: Build the image
+        if: runner.os == 'Linux'
         run: |
-          mv svigrum-linux-x64 svigrum
+          cp svigrum-linux-x64 svigrum
           docker build --tag svigrum .
       - name: It refuses to serve everyone
+        if: runner.os == 'Linux'
         run: |
           if docker run --rm svigrum; then exit 1; fi
       - name: It serves requests without root, a writable system or a shell
+        if: runner.os == 'Linux'
         run: |
           docker run --detach --name svigrum --read-only --cap-drop ALL --tmpfs /home/nonroot/.svigrum \
             --env SVIGRUM_PROXY_TOKEN=test --publish 127.0.0.1:8787:8787 svigrum
