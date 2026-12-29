@@ -1,6 +1,6 @@
 package io.github.ghiloufibg.svigrum.core;
 
-public final class SvigrumCompressionException extends SvigrumException {
+public class SvigrumCompressionException extends SvigrumException {
   public SvigrumCompressionException(final String message) {
     super(message);
   }

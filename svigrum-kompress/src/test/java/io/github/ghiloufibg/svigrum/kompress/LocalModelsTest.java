@@ -56,6 +56,32 @@ class LocalModelsTest {
   }
 
   @Test
+  void the_files_that_a_closed_network_has_to_bring_are_listed() throws Exception {
+    final Map<String, String> home = Map.of("SVIGRUM_HOME", folder.toString());
+
+    final var rules = new HashMap<>(home);
+    rules.put("SVIGRUM_DETECT_BACKEND", "regex");
+    assertThat(LocalModels.needs(Settings.of(rules))).isEmpty();
+
+    final var magika = new HashMap<>(home);
+    magika.put("SVIGRUM_DETECT_BACKEND", "magika");
+    magika.put("ORT_DYLIB_PATH", folder.resolve("libonnxruntime").toString());
+    final var needs = LocalModels.needs(Settings.of(magika));
+    assertThat(needs).hasSize(1);
+    assertThat(needs.getFirst().isInstalled()).isFalse();
+    assertThat(needs.getFirst().path().toString()).startsWith(folder.resolve("models").toString());
+    assertThat(needs.getFirst().sha256()).hasSize(64);
+    assertThat(needs.getFirst().source()).hasHost("files.pythonhosted.org");
+
+    final var kompress = new HashMap<>(rules);
+    kompress.put("SVIGRUM_KOMPRESS", "1");
+    assertThat(LocalModels.needs(Settings.of(kompress)))
+        .extracting(need -> need.source().getHost())
+        .containsOnly("huggingface.co")
+        .hasSize(2);
+  }
+
+  @Test
   void downloads_can_be_switched_off() {
     assertThat(LocalModels.isOffline(Settings.of(Map.of()))).isFalse();
     assertThat(LocalModels.isOffline(Settings.of(Map.of("SVIGRUM_OFFLINE", "1")))).isTrue();

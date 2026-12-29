@@ -3,6 +3,7 @@ package io.github.ghiloufibg.svigrum.cli;
 import io.github.ghiloufibg.svigrum.copilot.CliProcess;
 import io.github.ghiloufibg.svigrum.core.Settings;
 import io.github.ghiloufibg.svigrum.core.SvigrumException;
+import io.github.ghiloufibg.svigrum.kompress.LocalModels;
 import io.github.ghiloufibg.svigrum.proxy.ProxyConfig;
 import io.github.ghiloufibg.svigrum.proxy.TlsTrust;
 import io.github.ghiloufibg.svigrum.proxy.UpstreamClient;
@@ -12,6 +13,7 @@ import java.net.URI;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.concurrent.Callable;
 import java.util.function.Supplier;
 import picocli.CommandLine.Command;
@@ -51,6 +53,7 @@ final class DoctorCommand implements Callable<Integer> {
               + settings.get("CA_BUNDLE").map(path -> " and " + path).orElse("");
         });
     check("Configuration", () -> "port " + ProxyConfig.from(settings).port());
+    models(settings);
     if (network) {
       final ProxyConfig config = ProxyConfig.from(settings);
       try (UpstreamClient client = new UpstreamClient(settings, config.connectTimeout())) {
@@ -59,6 +62,36 @@ final class DoctorCommand implements Callable<Integer> {
       }
     }
     return failed ? 1 : 0;
+  }
+
+  /** Missing models are no fault: rules recognize and shorten content until they are there. */
+  private static void models(final Settings settings) {
+    final List<LocalModels.Need> missing =
+        LocalModels.needs(settings).stream().filter(need -> !need.isInstalled()).toList();
+    if (missing.isEmpty()) {
+      System.out.println("[ok]   Models: every file that the settings need is installed");
+      return;
+    }
+    System.out.println(
+        "[ok]   Models: "
+            + missing.size()
+            + " not installed, so rules recognize and shorten content. To install them without"
+            + " this program downloading, put each file at its path; it must match its checksum:");
+    for (final LocalModels.Need need : missing) {
+      System.out.println("         " + need.purpose());
+      System.out.println("           from " + need.source());
+      need.entry()
+          .ifPresent(
+              entry -> System.out.println("                (a zip archive: take " + entry + ")"));
+      System.out.println("           to   " + need.path());
+      System.out.println(
+          "           "
+              + Math.ceilDiv(need.size(), 1_000_000)
+              + " MB"
+              + (need.entry().isPresent() ? " once taken out" : "")
+              + ", sha256 "
+              + need.sha256());
+    }
   }
 
   private static String providerKeys(final Settings settings) {

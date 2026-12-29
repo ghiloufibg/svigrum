@@ -49,7 +49,20 @@ final class Lazy<T extends AutoCloseable> implements AutoCloseable {
           return;
         }
       }
-      LOG.log(System.Logger.Level.WARNING, "{0} is not used: {1}", name, e.getMessage());
+      if (e instanceof DownloadNotAllowed) {
+        // A closed network is a choice, not a fault: the rules recognize and shorten content.
+        LOG.log(
+            System.Logger.Level.INFO,
+            "{0} is not used, rules are used instead. {1}",
+            name,
+            e.getMessage());
+      } else {
+        LOG.log(
+            System.Logger.Level.WARNING,
+            "{0} is not used, rules are used instead. {1}",
+            name,
+            e.getMessage());
+      }
     }
   }
 

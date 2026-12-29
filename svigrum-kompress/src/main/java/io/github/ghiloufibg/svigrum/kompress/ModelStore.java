@@ -40,6 +40,21 @@ final class ModelStore {
     this.client = client;
   }
 
+  /** Where the file is, or would be put. */
+  Path path(final ModelFile file) {
+    return folder.resolve(file.name());
+  }
+
+  /** Whether the file is there, and its content is right. */
+  boolean has(final ModelFile file) {
+    final Path path = path(file);
+    try {
+      return Files.isRegularFile(path) && file.sha256().equals(sha256(path));
+    } catch (final IOException e) {
+      return false;
+    }
+  }
+
   /** The file's path, once its content is known to be right. */
   Path get(final ModelFile file) {
     final Path path = folder.resolve(file.name());
@@ -51,7 +66,7 @@ final class ModelStore {
         LOG.log(System.Logger.Level.WARNING, "{0} is damaged and will be replaced", path);
       }
       if (!mayDownload.test(file.source())) {
-        throw new SvigrumCompressionException(
+        throw new DownloadNotAllowed(
             path
                 + " is missing, and downloads from "
                 + file.source().getHost()

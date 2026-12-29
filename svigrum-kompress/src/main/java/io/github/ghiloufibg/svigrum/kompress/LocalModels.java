@@ -13,6 +13,7 @@ import java.net.http.HttpClient;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
@@ -68,6 +69,69 @@ public final class LocalModels {
    */
   public static Models open(final Settings settings, final Supplier<HttpClient> client) {
     return new LocalModels(settings, client).models();
+  }
+
+  /**
+   * A file that the settings need, with where it has to be and where it can be had. When {@code
+   * entry} is present, the source is a zip archive, and the file is that entry inside it, which is
+   * what the size and checksum are about.
+   */
+  public record Need(
+      String purpose,
+      Path path,
+      URI source,
+      Optional<String> entry,
+      long size,
+      String sha256,
+      boolean isInstalled) {}
+
+  /**
+   * The files that the settings need, and whether each is there. A network without access to the
+   * public hosts can fetch them elsewhere and put them where {@link Need#path()} says.
+   */
+  public static List<Need> needs(final Settings settings) {
+    final LocalModels models =
+        new LocalModels(
+            settings,
+            () -> {
+              throw new SvigrumCompressionException("Nothing is downloaded to list the files");
+            });
+    final List<ModelFile> files = new ArrayList<>();
+    final List<String> purposes = new ArrayList<>();
+    if (usesMagika(settings)) {
+      if (settings.environment("ORT_DYLIB_PATH").isEmpty()
+          && !"system".equalsIgnoreCase(settings.environment("ORT_STRATEGY").orElse(""))) {
+        ModelFile.runtime(
+                models.packages, System.getProperty("os.name"), System.getProperty("os.arch"))
+            .ifPresent(
+                file -> {
+                  files.add(file);
+                  purposes.add("ONNX Runtime");
+                });
+      }
+      files.add(ModelFile.magika(models.packages));
+      purposes.add("Magika, which recognizes the kind of content");
+    }
+    if (settings.isOn("KOMPRESS")) {
+      files.add(ModelFile.kompress(models.models));
+      purposes.add("Kompress, which shortens prose");
+      files.add(ModelFile.kompressTokenizer(models.models));
+      purposes.add("The tokenizer of Kompress");
+    }
+    final List<Need> needs = new ArrayList<>();
+    for (int i = 0; i < files.size(); i++) {
+      final ModelFile file = files.get(i);
+      needs.add(
+          new Need(
+              purposes.get(i),
+              models.store.path(file),
+              file.source(),
+              file.entry(),
+              file.size(),
+              file.sha256(),
+              models.store.has(file)));
+    }
+    return List.copyOf(needs);
   }
 
   /** The model that finds memories by their meaning. */
