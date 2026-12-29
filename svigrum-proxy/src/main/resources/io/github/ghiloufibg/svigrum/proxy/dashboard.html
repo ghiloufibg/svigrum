@@ -9,14 +9,22 @@
 </head>
 <body>
 <header>
-  <h1>Svigrúm savings</h1>
-  <div role="group" aria-label="Period">
-    <button data-days="7">7 days</button>
-    <button data-days="30" aria-pressed="true">30 days</button>
-    <button data-days="90">90 days</button>
-    <button data-days="365">Year</button>
+  <div class="bar">
+    <div class="brand"><h1>Svigrúm</h1><span class="badge" id="version"></span></div>
+    <div role="group" aria-label="Period">
+      <button data-days="7">7 days</button>
+      <button data-days="30" aria-pressed="true">30 days</button>
+      <button data-days="90">90 days</button>
+      <button data-days="365">Year</button>
+    </div>
+    <div class="state">
+      <span><i class="dot" id="dot"></i><span id="status">…</span></span>
+      <span id="updated"></span>
+      <button id="theme" type="button" aria-label="Switch between light and dark" title="Light or dark">◐</button>
+    </div>
   </div>
 </header>
+<p class="lead">Input tokens that Svigrúm left out of what was sent to the providers. The figures stay on this machine.</p>
 <main>
   <p id="message" role="status">Loading…</p>
   <div id="content" hidden>

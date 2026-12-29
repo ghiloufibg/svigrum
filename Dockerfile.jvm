@@ -9,5 +9,6 @@ ENV SVIGRUM_HOST=0.0.0.0
 EXPOSE 8787
 # The heap follows the memory that the container is given. A process that runs out of memory ends,
 # so that the orchestrator starts it again, instead of staying up and failing every request.
+HEALTHCHECK --interval=30s --timeout=8s --start-period=20s --retries=3 CMD ["java", "-XX:TieredStopAtLevel=1", "-jar", "/app/svigrum.jar", "health"]
 ENTRYPOINT ["java", "-XX:MaxRAMPercentage=70", "-XX:+ExitOnOutOfMemoryError", "-jar", "/app/svigrum.jar"]
 CMD ["proxy"]

@@ -43,6 +43,10 @@ svigrum output-savings   # whether steering made answers shorter
 svigrum mcp install      # lets the agent call compress, retrieve and stats itself; undo with mcp uninstall
 ```
 
+![The dashboard: tokens left out, money saved, a chart per day, and tables by project and model](docs/dashboard.png)
+
+The page serves nothing from outside, follows the light or dark setting of your system (the button in the corner overrides it), and shows the state of the proxy. `svigrum health` exits with 0 when the proxy on this machine is healthy: the images use it for their `HEALTHCHECK`, since they have no shell or curl.
+
 To type just `copilot` from now on:
 
 ```bash

@@ -16,6 +16,7 @@ import picocli.CommandLine.Command;
       ProxyCommand.class,
       WrapCommand.class,
       UnwrapCommand.class,
+      HealthCommand.class,
       InitCommand.class,
       CopilotAuthCommand.class,
       DoctorCommand.class,

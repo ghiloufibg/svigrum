@@ -258,3 +258,32 @@ document.querySelectorAll("button[data-days]").forEach((button) =>
   }),
 );
 load(30);
+
+// The state of the proxy, the time of the last update, and the choice of theme.
+async function refreshState() {
+  try {
+    const response = await fetch("/health");
+    const state = await response.json();
+    byId("version").textContent = state.version ? `v${state.version}` : "";
+    const healthy = state.status === "healthy";
+    byId("status").textContent = healthy ? "Healthy" : String(state.status || "Unknown");
+    byId("dot").className = healthy ? "dot ok" : "dot bad";
+  } catch (error) {
+    byId("status").textContent = "Unreachable";
+    byId("dot").className = "dot bad";
+  }
+  byId("updated").textContent = `Updated ${new Date().toLocaleTimeString()}`;
+}
+refreshState();
+setInterval(refreshState, 30000);
+
+const root = document.documentElement;
+const saved = localStorage.getItem("svigrum-theme");
+if (saved === "light" || saved === "dark") root.dataset.theme = saved;
+byId("theme").addEventListener("click", () => {
+  const dark = root.dataset.theme
+    ? root.dataset.theme === "dark"
+    : matchMedia("(prefers-color-scheme: dark)").matches;
+  root.dataset.theme = dark ? "light" : "dark";
+  localStorage.setItem("svigrum-theme", root.dataset.theme);
+});

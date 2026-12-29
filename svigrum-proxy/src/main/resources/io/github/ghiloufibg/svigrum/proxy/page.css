@@ -3,10 +3,10 @@
   --page: #f4f5f7; --surface: #ffffff; --raised: #fafbfc; --text: #16181d; --muted: #646b78; --line: #e4e7ec;
   --sent: #2f6fe0; --saved: #f0702a; --good: #1c8a5a;
   --shadow: 0 1px 2px rgb(16 24 40 / 0.05), 0 4px 14px rgb(16 24 40 / 0.04);
-  --radius: 14px;
+  --radius: 14px; --accent: #12b5d8; --on-accent: #052e38;
 }
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
     color-scheme: dark;
     --page: #0e1014; --surface: #171a21; --raised: #1c2029; --text: #eceef2; --muted: #98a0ae; --line: #2a2f3a;
     --sent: #4b86ee; --saved: #f08248; --good: #3dc08a;
@@ -85,3 +85,35 @@ summary:hover { color: var(--text); }
   white-space: pre; font-variant-numeric: tabular-nums;
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+/* A look closer to Headroom's: a top bar with the brand, the state and the theme, and small labels. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --page: #0e1014; --surface: #171a21; --raised: #1c2029; --text: #eceef2; --muted: #98a0ae; --line: #2a2f3a;
+  --sent: #4b86ee; --saved: #f08248; --good: #3dc08a;
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 4px 14px rgb(0 0 0 / 0.25);
+}
+:root[data-theme="light"] { color-scheme: light; }
+header {
+  position: sticky; top: 0; z-index: 5; max-width: none; padding: 14px 0; margin: 0;
+  background: color-mix(in srgb, var(--surface) 88%, transparent); backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--line);
+}
+.bar { display: flex; flex-wrap: wrap; gap: 14px 20px; align-items: center; justify-content: space-between; max-width: 1040px; margin: 0 auto; padding: 0 20px; width: 100%; }
+.brand { display: flex; align-items: baseline; gap: 10px; }
+.brand h1 { font-size: 20px; letter-spacing: 0.04em; text-transform: uppercase; }
+.badge { color: var(--muted); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.state { display: flex; align-items: center; gap: 14px; color: var(--muted); font-size: 13px; }
+.dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--muted); margin-right: 6px; }
+.dot.ok { background: var(--good); box-shadow: 0 0 0 3px color-mix(in srgb, var(--good) 22%, transparent); }
+.dot.bad { background: #e5484d; }
+#status { color: var(--text); font-weight: 600; }
+#theme { color: var(--text); border: 1px solid var(--line); background: var(--surface); width: 34px; height: 34px; padding: 0; display: grid; place-items: center; }
+header [role="group"] { box-shadow: none; }
+button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
+.lead { max-width: 1040px; margin: 0 auto; padding: 18px 20px 0; color: var(--muted); font-size: 13px; }
+.tile span { text-transform: uppercase; letter-spacing: 0.06em; font-size: 12px; font-weight: 600; }
+.tile strong { font-weight: 600; }
+section h2 { text-transform: uppercase; letter-spacing: 0.06em; font-size: 12.5px; color: var(--muted); }
+header, main { padding-left: 0; padding-right: 0; }
+main { padding: 12px 20px 28px; }

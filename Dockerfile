@@ -6,5 +6,6 @@ COPY --chmod=755 ${TARGETPLATFORM}/svigrum /usr/local/bin/svigrum
 # a token or SVIGRUM_ALLOW_UNAUTHENTICATED_BIND=1.
 ENV SVIGRUM_HOST=0.0.0.0
 EXPOSE 8787
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 CMD ["svigrum", "health"]
 ENTRYPOINT ["svigrum"]
 CMD ["proxy"]
