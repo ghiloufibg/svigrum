@@ -111,7 +111,11 @@ final class ItemStream extends StreamFilter {
             : data);
   }
 
-  private void send(final SseEvent event, final Json.Obj data) throws IOException {
+  private void send(final SseEvent event, final Json.Obj original) throws IOException {
+    final Json.Obj data =
+        original != null && original.get("response") instanceof final Json.Obj response
+            ? original.with("response", RetrievalTool.withoutTool(response))
+            : original;
     if (data == null) {
       forward(event);
     } else if (data.members().containsKey("sequence_number")) {

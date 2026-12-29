@@ -152,7 +152,9 @@ public final class RetrievalLoop {
         withhold(turn);
         return new Complete(
             200,
-            before.isEmpty() && turn.retrievals().isEmpty()
+            before.isEmpty()
+                    && turn.retrievals().isEmpty()
+                    && RetrievalTool.withoutTool(answer).equals(answer)
                 ? bytes
                 : JsonWriter.COMPACT.writeBytes(CompleteAnswers.clean(format, answer, before)));
       }

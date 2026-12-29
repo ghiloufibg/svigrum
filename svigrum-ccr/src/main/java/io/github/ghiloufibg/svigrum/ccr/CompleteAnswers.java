@@ -108,7 +108,8 @@ final class CompleteAnswers {
   static Json.Obj clean(final ApiFormat format, final Json.Obj answer, final List<Json> before) {
     return switch (format) {
       case CHAT -> cleanChat(answer, before);
-      case RESPONSES -> answer.with("output", joined(before, said(format, answer)));
+      case RESPONSES ->
+          RetrievalTool.withoutTool(answer).with("output", joined(before, said(format, answer)));
       case ANTHROPIC -> answer.with("content", joined(before, said(format, answer)));
     };
   }

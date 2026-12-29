@@ -522,6 +522,23 @@ class RetrievalLoopTest {
   }
 
   @Test
+  void the_agent_is_not_told_about_the_retrieval_tool() throws IOException {
+    final String own = "{'type':'function','name':'bash'}";
+    final String added = JsonWriter.COMPACT.write(RetrievalTool.definition(ApiFormat.RESPONSES));
+    final String response = "{'output':[],'tools':[" + own + "%s]}";
+    final String expected = JsonWriter.COMPACT.write(json(response.formatted("")));
+    final String answer =
+        JsonWriter.COMPACT.write(json(response.formatted(""))).replace("}]", "}," + added + "]");
+    assertThat(complete(ApiFormat.RESPONSES, answer)).isEqualTo(expected);
+    for (final String type : List.of("response.created", "response.completed")) {
+      final String event =
+          "event: " + type + "\ndata: {\"type\":\"" + type + "\",\"response\":%s}\n\n";
+      assertThat(stream(ApiFormat.RESPONSES, event.formatted(answer), 1))
+          .isEqualTo(event.formatted(expected));
+    }
+  }
+
+  @Test
   void a_message_that_is_spread_over_choices_is_one_turn() throws IOException {
     willAnswer(200, answer(ApiFormat.CHAT, "end"), 1);
     final String first =

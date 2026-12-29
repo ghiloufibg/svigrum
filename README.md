@@ -101,7 +101,7 @@ These are downloaded into `~/.svigrum/models`, each when the first tool output n
 | Google's [Magika](https://github.com/google/magika) | Recognizes the kind of content | 3 MB |
 | [Kompress-v2-base](https://huggingface.co/chopratejas/kompress-v2-base) (Apache 2.0) with the tokenizer of [ModernBERT](https://huggingface.co/answerdotai/ModernBERT-base) | Shortens prose of 64 words or more, if switched on | 276 MB |
 
-Every file must match a checksum that is built in, at each start. Requests never wait for a download: until a model is there, and if it cannot be had, rules recognize the content and prose is sent as it is. ONNX Runtime's own telemetry is switched off.
+Every file must match a checksum that is built in, at each start. Requests never wait for a download: until a model is there, and if it cannot be had, rules recognize the content and prose is sent as it is. ONNX Runtime's own telemetry is switched off. Its C interface is called through Java's Foreign Function & Memory API, which works in the native executables on all three systems, so JNI is not used.
 
 Kompress is off unless `SVIGRUM_KOMPRESS=1` is set, because it needs seconds and much memory, and saves little on what tools usually write: see "Measurements". One request spends at most 15 seconds on it, and what is not finished by then is sent as it is. On a machine that needs more than 5 seconds for a short text, it is not used at all.
 
