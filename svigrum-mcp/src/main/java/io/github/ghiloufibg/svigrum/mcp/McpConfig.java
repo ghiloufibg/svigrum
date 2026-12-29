@@ -2,13 +2,14 @@ package io.github.ghiloufibg.svigrum.mcp;
 
 import io.github.ghiloufibg.svigrum.core.SvigrumConfigException;
 import io.github.ghiloufibg.svigrum.core.SvigrumWireFormatException;
+import io.github.ghiloufibg.svigrum.core.UserFiles;
 import io.github.ghiloufibg.svigrum.core.json.Json;
 import io.github.ghiloufibg.svigrum.core.json.JsonReader;
 import io.github.ghiloufibg.svigrum.core.json.JsonWriter;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.List;
 import java.util.Objects;
 
@@ -90,28 +91,7 @@ public final class McpConfig {
     if (Objects.equals(before, after)) {
       return false;
     }
-    try {
-      // A link must keep pointing to the file, which some people keep in a repository.
-      final Path target = Files.exists(path) ? path.toRealPath() : path;
-      Files.createDirectories(target.toAbsolutePath().getParent());
-      final Path draft = target.resolveSibling(target.getFileName() + ".svigrum");
-      try {
-        if (Files.exists(target)) {
-          // This keeps the permissions: entries of other servers may hold secrets.
-          Files.copy(
-              target,
-              draft,
-              StandardCopyOption.COPY_ATTRIBUTES,
-              StandardCopyOption.REPLACE_EXISTING);
-        }
-        Files.writeString(draft, JsonWriter.pretty(after) + "\n");
-        Files.move(draft, target, StandardCopyOption.REPLACE_EXISTING);
-      } finally {
-        Files.deleteIfExists(draft);
-      }
-      return true;
-    } catch (final IOException e) {
-      throw new SvigrumConfigException("Cannot change " + path + ": " + e, e);
-    }
+    UserFiles.replace(path, (JsonWriter.pretty(after) + "\n").getBytes(StandardCharsets.UTF_8));
+    return true;
   }
 }

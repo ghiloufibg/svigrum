@@ -16,7 +16,7 @@ Java 25 / GraalVM port of Headroom, for GitHub Copilot CLI only.
 
 ## Porting
 
-- **Svigrúm covers everything Headroom covers for Copilot CLI.** Take every scope or behaviour decision by this rule, with Headroom's defaults. Exceptions: nothing reports to Headroom's makers, and protections are never weaker than Headroom's.
+- **Svigrúm has the features of Headroom that help compression or are useful in the tool itself, and is independent of the Headroom project.** Nothing is sent to other systems: no usage data, feedback, update checks or metrics. Take every scope decision by this rule; for what is ported, use Headroom's behaviour and defaults, and never weaken protections.
 - Work on one `MILESTONES.md` task at a time. Tick its box in the commit that completes it.
 - Port from Headroom at the pinned version, never from its `main` branch or from memory.
 - Tasks marked **(owner)** are the project owner's: do not write them unless asked.

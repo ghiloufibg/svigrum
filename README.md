@@ -2,7 +2,7 @@
 
 A local proxy that compresses what GitHub Copilot CLI sends to its model provider. It is a Java port of [Headroom](https://github.com/headroomlabs-ai/headroom), built as a single native executable, with no telemetry.
 
-**Status: not released yet.** It compresses tool outputs such as logs, search results, diffs, JSON, tables and config files, and prose. It aims to cover everything Headroom covers for Copilot CLI; what is still missing for that is in `MILESTONES.md`.
+**Status: not released yet.** It compresses tool outputs such as logs, search results, diffs, JSON, tables and config files, and prose. What is left before 1.0 is in `MILESTONES.md`.
 
 Where Svigrúm leaves something out, it keeps the original for 30 minutes and gives the model a tool to get it back. The proxy answers that tool itself, so the agent never sees it. Files that the agent reads and your own messages stay as they are.
 
@@ -39,6 +39,15 @@ svigrum perf             # how long compression took
 svigrum output-savings   # whether steering made answers shorter
 svigrum mcp install      # lets the agent call compress, retrieve and stats itself; undo with mcp uninstall
 ```
+
+To type just `copilot` from now on:
+
+```bash
+svigrum init copilot                                   # undo with: svigrum unwrap copilot
+svigrum init copilot -- --provider-type openai         # with options for wrap
+```
+
+This adds a function to the profile of your shell (Bash, Zsh, Fish or PowerShell), which runs `svigrum wrap copilot`. Commands that do not talk to a model, such as `copilot login`, still run directly. If Svigrúm is no longer there, `copilot` works as before.
 
 `svigrum proxy` runs the proxy on its own. It listens on `127.0.0.1:8787`; `svigrum unwrap copilot` stops it.
 
@@ -143,9 +152,10 @@ The parity tests compare the output with recorded answers of Headroom, in `svigr
 | Native executables on macOS do not read the Keychain's certificates: name them with `SVIGRUM_CA_BUNDLE` | GraalVM does not include that code |
 | With `--subscription`, the agent gets a placeholder key and only the proxy holds the token | Programs started by the agent inherit its environment |
 | Tokens in operating system secret stores, and the version of an installed VS Code extension, are not read | `copilot-auth login` and the variables cover the need |
+| `init copilot` adds a function to the shell profile | Headroom also installs hooks, a plugin and a background service. A proxy that ends with the agent needs none of them |
 | After a session, `wrap` warns if nothing went through the proxy | Headroom searches the CLI's files for `COPILOT_API_URL`, which is no longer possible |
 | WebSocket connections are refused; Copilot CLI uses plain HTTP by default | Not needed so far |
-| Requests are never answered from a cache | Not ported yet. Headroom only does so for answers that are not streamed, and the CLI streams |
+| Requests are never answered from a cache | Headroom only does so for answers that are not streamed, and the CLI streams |
 | When the limit per minute is reached, the answer names the time to wait in `Retry-After` | Headroom only writes it in the message |
 | `HEADROOM_TLS_STRICT` has no effect. Certificates are always checked | It relaxes a check of OpenSSL that Java does not make, so company certificates work without it |
 | Requests from web pages are refused | A page could otherwise use the local proxy |
@@ -174,9 +184,11 @@ The parity tests compare the output with recorded answers of Headroom, in `svigr
 
 ## Not included
 
-Never: support for other agents and IDEs, reports to Headroom's makers, and what Headroom's reference image lacks as well: compression of images and source code, and HTML extraction.
+Svigrúm is independent of the Headroom project and contacts nobody but your model provider, GitHub for sign-in, and the hosts its models are downloaded from. It has no usage data, feedback, update checks or export of metrics.
 
-Not yet, see M11 to M15 in `MILESTONES.md`: prices, budgets and the dashboard; durable setup; memory; other backends; the answer cache. `svigrum-parity/inventory.tsv` has the state of each file of Headroom.
+Planned after 1.0, all of it local, see `MILESTONES.md`: more compression for long sessions, savings in money with a dashboard, and memory.
+
+Not planned: other agents and IDEs, model providers behind translation, and what Headroom's reference image lacks as well, which is compression of images and source code, and HTML extraction. `svigrum-parity/inventory.tsv` gives the reason for each file.
 
 ## Licence
 

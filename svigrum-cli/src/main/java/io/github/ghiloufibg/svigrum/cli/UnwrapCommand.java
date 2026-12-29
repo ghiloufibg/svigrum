@@ -1,5 +1,6 @@
 package io.github.ghiloufibg.svigrum.cli;
 
+import io.github.ghiloufibg.svigrum.copilot.ShellProfile;
 import io.github.ghiloufibg.svigrum.core.SvigrumConfigException;
 import io.github.ghiloufibg.svigrum.core.SvigrumException;
 import io.github.ghiloufibg.svigrum.core.json.Json;
@@ -33,12 +34,19 @@ final class UnwrapCommand implements Callable<Integer> {
     throw new SvigrumConfigException("Name the agent: svigrum unwrap copilot");
   }
 
-  @Command(description = "Stops the proxy that was started with 'svigrum proxy'.")
+  @Command(
+      description =
+          "Undoes 'svigrum init copilot', and stops a proxy started with 'svigrum proxy'.")
   int copilot(
       @Option(
               names = {"-p", "--port"},
               description = "Port of the proxy (default: 8787).")
           final Integer port) {
+    for (final ShellProfile profile : ShellProfile.all(parent.settings())) {
+      if (profile.uninstall()) {
+        System.out.println("Removed the setup from " + profile.path());
+      }
+    }
     final int target = port == null ? ProxyConfig.from(parent.settings()).port() : port;
     final Optional<Json.Obj> health = health(target);
     if (health.isEmpty()) {
