@@ -53,8 +53,15 @@ jobs:
           password: ${{ github.token }}
       - name: Publish the image for both platforms
         run: |
+          # A plain version such as 1.2.3 also gets latest and 1.2. A version with a suffix, such as
+          # 0.1.0-alpha.3, only gets its own tag, so that nobody who follows latest receives it.
+          extra=""
+          case "${VERSION#v}" in
+            *-*) ;;
+            *) extra="--tag $IMAGE:latest --tag $IMAGE:$(echo "${VERSION#v}" | cut -d. -f1-2)" ;;
+          esac
           docker buildx build --platform linux/amd64,linux/arm64 --push --sbom=true --provenance=mode=max \
-            --tag "$IMAGE:${VERSION#v}" \
+            --tag "$IMAGE:${VERSION#v}" $extra \
             --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
             --label "org.opencontainers.image.version=${VERSION#v}" .
           digest="$(docker buildx imagetools inspect "$IMAGE:${VERSION#v}" --format '{{.Manifest.Digest}}')"
@@ -62,8 +69,15 @@ jobs:
       - name: Publish the image of the Java application for both platforms
         run: |
           cp files/svigrum-jvm.jar svigrum.jar
+          # A plain version such as 1.2.3 also gets latest-jvm and 1.2. A version with a suffix, such as
+          # 0.1.0-alpha.3, only gets its own tag, so that nobody who follows latest-jvm receives it.
+          extra=""
+          case "${VERSION#v}" in
+            *-*) ;;
+            *) extra="--tag $IMAGE:latest-jvm --tag $IMAGE:$(echo "${VERSION#v}" | cut -d. -f1-2)-jvm" ;;
+          esac
           docker buildx build --file Dockerfile.jvm --platform linux/amd64,linux/arm64 --push --sbom=true --provenance=mode=max \
-            --tag "$IMAGE:${VERSION#v}-jvm" \
+            --tag "$IMAGE:${VERSION#v}-jvm" $extra \
             --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
             --label "org.opencontainers.image.version=${VERSION#v}" .
           digest="$(docker buildx imagetools inspect "$IMAGE:${VERSION#v}-jvm" --format '{{.Manifest.Digest}}')"

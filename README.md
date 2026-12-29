@@ -41,6 +41,8 @@ svigrum dashboard        # the same as a page for your browser; a running proxy 
 svigrum perf             # how long compression took
 svigrum output-savings   # whether steering made answers shorter
 svigrum mcp install      # lets the agent call compress, retrieve and stats itself; undo with mcp uninstall
+svigrum health           # exits with 0 if the proxy on this machine is healthy
+source <(svigrum completion)   # completes commands and options in Bash and Zsh
 ```
 
 ![The dashboard: tokens left out, money saved, a chart per day, and tables by project and model](docs/dashboard.png)
@@ -69,7 +71,7 @@ docker run --detach --publish 127.0.0.1:8787:8787 \
 export COPILOT_PROVIDER_BASE_URL=http://127.0.0.1:8787   # with /v1 at the end for OpenAI
 ```
 
-Two images are published, each for `linux/amd64` and `linux/arm64`. `ghcr.io/ghiloufibg/svigrum:<version>` holds the native executable and starts fastest. `ghcr.io/ghiloufibg/svigrum:<version>-jvm` runs the Java application on a JRE 25 of the same distroless base, as the same user, for those who want a JVM: its heap follows the memory limit of the container (70%), and it ends when it runs out of memory.
+Two images are published, each for `linux/amd64` and `linux/arm64`. `ghcr.io/ghiloufibg/svigrum:<version>` holds the native executable and starts fastest. `ghcr.io/ghiloufibg/svigrum:<version>-jvm` runs the Java application on a JRE 25 of the same distroless base, as the same user, for those who want a JVM: its heap follows the memory limit of the container (70%), and it ends when it runs out of memory. A release without a suffix, such as `1.2.3`, is also tagged `latest` and `1.2` (`latest-jvm` and `1.2-jvm` for the Java image); a pre-release such as `0.1.0-alpha.3` only has its own tag, so pin the version or the digest in production.
 
 | Image | Memory when idle | Starts as |
 |---|---|---|

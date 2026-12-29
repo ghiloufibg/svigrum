@@ -1,0 +1,5 @@
+# The images are built from the files that CI lays out, so nothing else has to be sent to Docker.
+**
+!svigrum.jar
+!linux/amd64/svigrum
+!linux/arm64/svigrum

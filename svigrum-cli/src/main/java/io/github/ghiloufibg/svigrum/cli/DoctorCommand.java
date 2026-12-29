@@ -1,6 +1,7 @@
 package io.github.ghiloufibg.svigrum.cli;
 
 import io.github.ghiloufibg.svigrum.copilot.CliProcess;
+import io.github.ghiloufibg.svigrum.copilot.LoginSources;
 import io.github.ghiloufibg.svigrum.core.Settings;
 import io.github.ghiloufibg.svigrum.core.SvigrumException;
 import io.github.ghiloufibg.svigrum.kompress.LocalModels;
@@ -101,8 +102,13 @@ final class DoctorCommand implements Callable<Integer> {
         return name + " is set";
       }
     }
+    final List<String> logins = LoginSources.names(settings);
+    if (!logins.isEmpty()) {
+      return "no key is set, and the GitHub login from " + String.join(", ", logins) + " is used";
+    }
     throw new SvigrumException(
-        "none of COPILOT_PROVIDER_API_KEY, ANTHROPIC_API_KEY, OPENAI_API_KEY is set");
+        "none of COPILOT_PROVIDER_API_KEY, ANTHROPIC_API_KEY, OPENAI_API_KEY is set, and no GitHub"
+            + " login was found: set a key, or sign in with `svigrum copilot-auth`");
   }
 
   private static String connect(final UpstreamClient client, final URI upstream) {

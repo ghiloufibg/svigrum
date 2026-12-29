@@ -305,6 +305,7 @@ class ProxyServerTest {
     final ProxyConfig taken = ProxyConfig.from(SETTINGS).withPort(proxy.port());
     assertThatThrownBy(() -> ProxyServer.start(taken, SETTINGS))
         .isInstanceOf(SvigrumConfigException.class)
-        .hasMessageContaining(String.valueOf(proxy.port()));
+        .hasMessageContaining(String.valueOf(proxy.port()))
+        .hasMessageContaining("--port");
   }
 }

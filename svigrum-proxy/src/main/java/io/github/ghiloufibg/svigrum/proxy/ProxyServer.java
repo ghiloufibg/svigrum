@@ -161,8 +161,14 @@ public final class ProxyServer implements AutoCloseable {
       proxy.server.start();
       return proxy;
     } catch (final IOException e) {
+      final String hint =
+          e instanceof java.net.BindException
+              ? ". Another program may be using the port: choose another with --port, or stop the"
+                  + " other Svigrúm with `svigrum unwrap copilot`"
+              : "";
       throw new SvigrumConfigException(
-          "Cannot listen on " + config.host() + ":" + config.port() + ": " + e.getMessage(), e);
+          "Cannot listen on " + config.host() + ":" + config.port() + ": " + e.getMessage() + hint,
+          e);
     }
   }
 
