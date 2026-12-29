@@ -2,10 +2,12 @@ name: build
 
 on:
   push:
+    branches: ["**"]
   pull_request:
+  workflow_call:
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: build-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -31,7 +33,16 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        include:
+          - os: ubuntu-latest
+            built: svigrum
+            released: svigrum-linux-x64
+          - os: windows-latest
+            built: svigrum.exe
+            released: svigrum-windows-x64.exe
+          - os: macos-latest
+            built: svigrum
+            released: svigrum-macos-arm64
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
@@ -52,12 +63,40 @@ jobs:
           if [ "$RUNNER_OS" = Windows ]; then models="$(cygpath -m "$models")"; fi
           mvn -B install -pl svigrum-e2e "-Dsvigrum.executable=$executable" "-Dsvigrum.models=$models"
           mvn -B install -pl svigrum-parity "-Dsvigrum.models=$models"
+      - name: Name the executable as it is released
+        shell: bash
+        run: cp "svigrum-cli/target/${{ matrix.built }}" "${{ matrix.released }}"
       - uses: actions/upload-artifact@v7
         with:
-          name: svigrum-${{ matrix.os }}
-          path: |
-            svigrum-cli/target/svigrum
-            svigrum-cli/target/svigrum.exe
+          name: ${{ matrix.released }}
+          path: ${{ matrix.released }}
+          if-no-files-found: error
+
+  image:
+    needs: native
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: svigrum-linux-x64
+      - name: Build the image
+        run: |
+          mv svigrum-linux-x64 svigrum
+          docker build --tag svigrum .
+      - name: It refuses to serve everyone
+        run: |
+          if docker run --rm svigrum; then exit 1; fi
+      - name: It serves requests without root, a writable system or a shell
+        run: |
+          docker run --detach --name svigrum --read-only --cap-drop ALL --tmpfs /home/nonroot/.svigrum \
+            --env SVIGRUM_PROXY_TOKEN=test --publish 127.0.0.1:8787:8787 svigrum
+          curl --retry 20 --retry-delay 1 --retry-all-errors --fail --silent http://127.0.0.1:8787/health
+          test "$(docker inspect --format '{{.Config.User}}' svigrum)" = 65532
+          test "$(curl --silent --output /dev/null --write-out '%{http_code}' http://127.0.0.1:8787/stats)" = 401
+          curl --fail --silent --header "Authorization: Bearer test" http://127.0.0.1:8787/stats
+          docker logs svigrum
+          docker stop svigrum
 
   real-cli:
     runs-on: ubuntu-latest

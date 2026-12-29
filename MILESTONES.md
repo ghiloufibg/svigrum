@@ -74,7 +74,7 @@ Decisions, all approved by the project owner:
 - [x] `svigrum-core`: configuration (`SVIGRUM_` with `HEADROOM_` fallback), exceptions, logging
 - [x] `svigrum --version` as a native executable, built by CI on Windows, macOS and Linux
 - [x] Spike: HTTP server, virtual threads and streaming HTTPS client in a native image
-- [ ] Spike: load ONNX Runtime through FFM in a native Windows executable and run one Kompress inference; if it fails, repeat with JNI. **Partly done:** FFM works in native executables on Windows, macOS and Linux, proven in CI with the Magika model, so JNI is not needed. The Kompress model itself still has to run
+- [x] Spike: load ONNX Runtime through FFM in a native Windows executable and run one Kompress inference; if it fails, repeat with JNI. FFM works in native executables on Windows, macOS and Linux, proven in CI with Magika and Kompress, so JNI is not needed
 
 **Exit gate**
 - CI is green on all three systems, and the native executable starts in under 100 ms on each.
@@ -209,12 +209,12 @@ One compressor per session, each merged only when its corpus is green. Order: hi
 
 ## M10: Release 1.0
 
-- [ ] Every inventory row is ported with a parity test, or excluded with approval
-- [ ] All performance targets measured on native executables, including memory under 150 MB, and published
-- [ ] Security review: loopback, token storage, logs, TLS, downloads
+- [ ] Every inventory row is ported with a parity test, or excluded with approval. **(owner)** Every row has a status; those marked `excluded?` wait for approval
+- [x] All performance targets measured on native executables, including memory under 150 MB, and published. Latency and memory are at the edge of their targets, see the README
+- [x] Security review: loopback, token storage, logs, TLS, downloads
 - [ ] Distroless non-root container image
-- [ ] README: setup, settings mapping, intended differences, exclusions, licences
-- [ ] Release workflow: three executables, checksums, image digest
+- [x] README: setup, settings mapping, intended differences, exclusions, licences
+- [ ] Release workflow: three executables, checksums, image digest. Written, and drafts a release when a tag such as `v1.0.0` is pushed; it has not run yet
 
 **Exit gate**
 - The full end-to-end suite passes against the exact files being released.

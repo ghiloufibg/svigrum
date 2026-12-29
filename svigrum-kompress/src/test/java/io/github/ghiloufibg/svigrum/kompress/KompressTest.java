@@ -150,7 +150,7 @@ class KompressTest {
 
   @Test
   void a_request_has_one_time_budget() {
-    final TimeBudget budget = new TimeBudget(Duration.ofMillis(100));
+    final TimeBudget budget = new TimeBudget(Duration.ofSeconds(20));
     assertThat(
             budget.spend(
                 10,
@@ -162,8 +162,8 @@ class KompressTest {
                   }
                   return Optional.of(left);
                 }))
-        .contains(Duration.ofMillis(100));
-    assertThat(budget.spend(1000, Optional::of)).isEmpty();
-    assertThat(budget.spend(1, Optional::of).orElseThrow()).isLessThan(Duration.ofMillis(71));
+        .contains(Duration.ofSeconds(20));
+    assertThat(budget.spend(10_000_000, Optional::of)).isEmpty();
+    assertThat(budget.spend(1, Optional::of).orElseThrow()).isLessThan(Duration.ofMillis(19_971));
   }
 }

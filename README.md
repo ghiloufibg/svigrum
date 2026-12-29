@@ -2,9 +2,21 @@
 
 A local proxy that compresses what GitHub Copilot CLI sends to its model provider. It is a Java port of [Headroom](https://github.com/headroomlabs-ai/headroom), built as a single native executable, with no telemetry.
 
-**Status: in development.** It compresses tool outputs such as logs, search results, diffs, JSON, tables and config files. Compression of prose with a model is still missing: see `MILESTONES.md`.
+**Status: not released yet.** It compresses tool outputs such as logs, search results, diffs, JSON, tables and config files, and prose if you switch that on. What is left before 1.0 is in `MILESTONES.md`.
 
 Where Svigrúm leaves something out, it keeps the original for 30 minutes and gives the model a tool to get it back. The proxy answers that tool itself, so the agent never sees it. Files that the agent reads and your own messages stay as they are.
+
+## Install
+
+Download the executable for your system from the [releases](https://github.com/ghiloufibg/svigrum/releases), check it against `SHA256SUMS`, make it executable, and put it on your `PATH` as `svigrum`. There is none yet: until then, see "Build". [Copilot CLI](https://github.com/github/copilot-cli) must be installed.
+
+| File | System |
+|---|---|
+| `svigrum-linux-x64` | glibc 2.34 or later: Ubuntu 22.04, Debian 12, RHEL 9 |
+| `svigrum-macos-arm64` | macOS on Apple silicon |
+| `svigrum-windows-x64.exe` | Windows |
+
+The executables are not signed, so macOS and Windows warn at the first start.
 
 ## Use
 
@@ -29,6 +41,19 @@ svigrum mcp install      # lets the agent call compress, retrieve and stats itse
 ```
 
 `svigrum proxy` runs the proxy on its own. It listens on `127.0.0.1:8787`; `svigrum unwrap copilot` stops it.
+
+### In a container
+
+```bash
+docker run --detach --publish 127.0.0.1:8787:8787 \
+  --env SVIGRUM_ALLOW_UNAUTHENTICATED_BIND=1 \
+  --volume svigrum:/home/nonroot/.svigrum \
+  ghcr.io/ghiloufibg/svigrum:<version>
+
+export COPILOT_PROVIDER_BASE_URL=http://127.0.0.1:8787   # with /v1 at the end for OpenAI
+```
+
+The image holds nothing but the executable, a few system libraries and certificates, and runs as user 65532. Inside, the proxy has to listen on all addresses, which it only does with a token or with this consent. Keep the `127.0.0.1` in `--publish`: it is what keeps other machines out. A company certificate is mounted and named with `SVIGRUM_CA_BUNDLE`.
 
 **Subscription mode is untested against the real GitHub.** It passes with the real CLI against a fake GitHub. `wrap copilot --native`, which keeps the agent's own login and `/model` switching, has not run with the real CLI: it only starts after contacting GitHub.
 
@@ -87,6 +112,7 @@ For a machine without access to the internet, copy `~/.svigrum/models` from anot
 ```bash
 mvn verify                      # Java 25
 mvn -Pnative package            # GraalVM for JDK 25; writes svigrum-cli/target/svigrum
+docker build -t svigrum .       # after copying the Linux executable here
 mvn verify -Dsvigrum.agent.folder=<folder containing copilot>   # adds tests with the real CLI
 git config core.hooksPath .githooks
 ```
@@ -142,6 +168,10 @@ The parity tests compare the output with recorded answers of Headroom, in `svigr
 | MCP: tools named `compress`, `retrieve` and `stats`, over standard input and output only, without Headroom's file reader | `PROJECT.md` |
 | No telemetry, update check or usage polling | Only the provider, GitHub sign-in and model downloads are contacted |
 
+## Not included
+
+Headroom's support for other agents, IDEs and cloud gateways; memory; image compression; the dashboard and the `learn` command; prices and budgets; telemetry; rate limits and the answer cache; compression of source code, which Headroom's reference image lacks as well. `svigrum-parity/inventory.tsv` gives the reason for each file.
+
 ## Licence
 
 Apache 2.0, as Headroom. See `LICENSE` and `NOTICE`. A ported file starts with:
@@ -155,21 +185,24 @@ Apache 2.0, as Headroom. See `LICENSE` and `NOTICE`. A ported file starts with:
 
 Native Linux x64 executable, on a shared 4-core cloud machine with a local upstream. The sessions are synthetic: 20 with 30 requests each, whose tool outputs of 80 to 20,000 characters are logs, search results, diffs and JSON. Real traffic was not measured. The first 60 requests count as warm-up.
 
-| Measure | Result |
-|---|---|
-| Start until the port answers | 9 ms (median of 11) |
-| Added latency with compression, 108 kB per request on average | 3.8 ms at the median, 26 ms at the 99th percentile |
-| The same with only large outputs, 227 kB per request | 9.5 ms at the median, 37 ms at the 99th percentile |
-| Memory, at its highest during these sessions | 96 MB, or 101 MB with only large outputs |
-| Executable size | 46 MB |
+| Measure | Target | Result |
+|---|---|---|
+| Start until the port answers | 100 ms | 11 ms (median of 11) |
+| Added latency, 113 kB per request on average | 5 ms at the median, 50 ms at the 99th percentile | 4.3 to 5.3 ms, and 45 to 55 ms, in repeated runs |
+| The same with only large outputs, 222 kB per request | | 12 ms and 101 ms |
+| Delay of each streamed piece of an answer | 1 ms | 0.4 ms at the median, 0.7 ms at the 99th percentile |
+| Memory, at its highest during these sessions | 150 MB | 147 MB, or 154 MB with only large outputs |
+| Executable size | | 47 MB |
+
+About 3 ms per new output, and most of the time of JSON with many parts, are spent in the Magika model. `SVIGRUM_DETECT_BACKEND=regex` avoids that: 10.7 ms and 35 ms with large outputs, and 74 MB.
 
 With `SVIGRUM_KOMPRESS=1`, on the same machine and with fewer sessions, as they take so long:
 
 | Sessions | Added latency, median / 95th percentile | Bytes forwarded | Highest memory |
 |---|---|---|---|
-| Logs, search results, diffs and JSON, without Kompress | 2.9 ms / 27 ms | 88.5% | 162 MB |
+| Logs, search results, diffs and JSON, without Kompress | 2.9 ms / 27 ms | 88.5% | see above |
 | The same with Kompress | 2.8 ms / 5.6 s | 91.6% | 832 MB |
-| Only prose, without Kompress | 14 ms / 22 ms | 84.7% | 162 MB |
+| Only prose, without Kompress | 14 ms / 22 ms | 84.7% | see above |
 | The same with Kompress | 446 ms / 1.9 s | 81.3% | 835 MB |
 
 These figures say how fast it is, not how much it saves: savings depend on what the agent does.

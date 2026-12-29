@@ -28,6 +28,10 @@ public final class LocalModels {
   private static final String MODELS = "https://huggingface.co";
   private static final Duration MAX_TIME = Duration.ofSeconds(15);
   private static final int MAX_FAILURES = 3;
+
+  /** More threads hardly make this small model faster. */
+  private static final int DETECTION_THREADS = 4;
+
   private static final List<Path> SYSTEM_FOLDERS =
       Stream.of(
               "/usr/lib",
@@ -165,7 +169,9 @@ public final class LocalModels {
 
   private Magika magika() {
     final Path model = store.get(ModelFile.magika(packages));
-    return new Magika(runtime().open(model, 1));
+    return new Magika(
+        runtime()
+            .open(model, Math.min(DETECTION_THREADS, Runtime.getRuntime().availableProcessors())));
   }
 
   static boolean usesMagika(final Settings settings) {
