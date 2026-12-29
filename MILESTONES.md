@@ -37,6 +37,8 @@ Found by reading Headroom **v0.46.0** (commit `af9f752c802aa9f249aa5be89e10f3f6b
 | Seven content types | The router also has tabular, structured config, mixed content and JSON minifier strategies, plus lossless folds that run first | Added to M5 and M7 |
 | - | The model files are large: the preferred int8 Kompress model is 261 MB | Show download progress and never block a request on it (M8) |
 | TextCrusher is the fallback of Kompress | It is behind `HEADROOM_TEXT_CRUSHER`, off by default, and leaves no way to retrieve the original. Without the model, prose passes through; above 50,000 tokens it is treated as a log | Ported and tested, but not used |
+| `HEADROOM_TLS_STRICT=0` disables strict TLS | It only clears OpenSSL's `VERIFY_X509_STRICT`; chains, dates and names stay checked. Java never makes that extra check | No such switch. An earlier one that disabled all checks was removed in the security review |
+| Listening elsewhere than on loopback is the user's choice | v0.46.0 refuses it without `HEADROOM_PROXY_TOKEN` or `HEADROOM_ALLOW_UNAUTHENTICATED_BIND=1` (`proxy/bind_policy.py`) | Ported in the security review |
 
 Scale, from the same tag, tests included: SmartCrusher and TextCrusher together are about 16,000 lines of Rust, `content_router.py` is 9,400 lines, and the OpenAI, Anthropic and streaming handlers are 22,800 lines, much of which serves other agents. The router and the handlers, not the compressors, are the largest unknowns.
 

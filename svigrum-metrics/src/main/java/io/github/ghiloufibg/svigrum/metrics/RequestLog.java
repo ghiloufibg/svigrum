@@ -1,5 +1,6 @@
 package io.github.ghiloufibg.svigrum.metrics;
 
+import io.github.ghiloufibg.svigrum.core.PrivateFiles;
 import io.github.ghiloufibg.svigrum.core.SvigrumConfigException;
 import io.github.ghiloufibg.svigrum.core.SvigrumWireFormatException;
 import io.github.ghiloufibg.svigrum.core.json.Json;
@@ -50,14 +51,13 @@ public final class RequestLog {
     try {
       final Path file = file(month(entry.time()));
       if (!Files.exists(file)) {
-        Files.createDirectories(folder);
+        PrivateFiles.create(file);
         removeOld(month(entry.time()).minusMonths(MONTHS));
       }
       Files.writeString(
           file,
           JsonWriter.COMPACT.write(entry.toJson()) + "\n",
           StandardCharsets.UTF_8,
-          StandardOpenOption.CREATE,
           StandardOpenOption.APPEND);
     } catch (final IOException e) {
       if (!hasFailed) {

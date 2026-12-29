@@ -1,5 +1,6 @@
 package io.github.ghiloufibg.svigrum.ccr;
 
+import io.github.ghiloufibg.svigrum.core.PrivateFiles;
 import io.github.ghiloufibg.svigrum.core.SvigrumConfigException;
 import io.github.ghiloufibg.svigrum.core.SvigrumWireFormatException;
 import io.github.ghiloufibg.svigrum.core.json.Json;
@@ -10,7 +11,6 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
-import java.nio.file.attribute.PosixFilePermissions;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -39,7 +39,7 @@ public final class StoreFile {
           read(line, oldest, saved, kept);
         }
       } else {
-        createForOwner();
+        PrivateFiles.create(path);
       }
       final byte[] content =
           kept.isEmpty()
@@ -70,18 +70,6 @@ public final class StoreFile {
       }
     } catch (final SvigrumWireFormatException | NumberFormatException e) {
       LOG.log(System.Logger.Level.WARNING, "Skipped a damaged line of the store file");
-    }
-  }
-
-  private void createForOwner() throws IOException {
-    if (path.toAbsolutePath().getParent() != null) {
-      Files.createDirectories(path.toAbsolutePath().getParent());
-    }
-    if (path.getFileSystem().supportedFileAttributeViews().contains("posix")) {
-      Files.createFile(
-          path, PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")));
-    } else {
-      Files.createFile(path);
     }
   }
 

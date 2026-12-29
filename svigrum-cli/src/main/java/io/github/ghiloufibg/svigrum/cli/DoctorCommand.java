@@ -44,13 +44,11 @@ final class DoctorCommand implements Callable<Integer> {
         "Certificates",
         () -> {
           TlsTrust.context(settings);
-          return TlsTrust.isStrict(settings)
-              ? "built-in"
-                  + (TlsTrust.hasSystemCertificates()
-                      ? ", system"
-                      : " (system certificates unavailable; use SVIGRUM_CA_BUNDLE)")
-                  + settings.get("CA_BUNDLE").map(path -> " and " + path).orElse("")
-              : "VERIFICATION DISABLED";
+          return "built-in"
+              + (TlsTrust.hasSystemCertificates()
+                  ? ", system"
+                  : " (system certificates unavailable; use SVIGRUM_CA_BUNDLE)")
+              + settings.get("CA_BUNDLE").map(path -> " and " + path).orElse("");
         });
     check("Configuration", () -> "port " + ProxyConfig.from(settings).port());
     if (network) {

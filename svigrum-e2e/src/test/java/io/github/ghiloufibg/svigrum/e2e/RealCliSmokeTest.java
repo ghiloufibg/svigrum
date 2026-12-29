@@ -17,6 +17,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
@@ -64,6 +65,29 @@ class RealCliSmokeTest {
     final Json.Obj arguments =
         Json.object("command", Json.of(COMMAND), "description", Json.of("Create a file"));
     return Reply.call("call_1", "bash", JsonWriter.COMPACT.write(arguments));
+  }
+
+  /** The proxy leaves this to the CLI. */
+  @ParameterizedTest
+  @CsvSource({
+    "anthropic, , claude-sonnet-4-5",
+    "openai, completions, gpt-4o",
+    "openai, responses, gpt-5"
+  })
+  void the_real_cli_repeats_failed_requests(
+      final String provider, final String wireApi, final String model) throws Exception {
+    try (FakeProvider upstream = FakeProvider.start()) {
+      final AtomicInteger requests = new AtomicInteger();
+      upstream.rule(
+          request ->
+              requests.incrementAndGet() == 1
+                  ? new Reply.Raw(503, Map.of(), "{\"error\":{\"message\":\"busy\"}}".getBytes())
+                  : Reply.text("All done"));
+      final Process process = start(upstream.url(), provider, wireApi, model);
+      final String output = new String(process.getInputStream().readAllBytes());
+      assertThat(process.waitFor(2, TimeUnit.MINUTES)).isTrue();
+      assertThat(output).contains("All done");
+    }
   }
 
   @Test

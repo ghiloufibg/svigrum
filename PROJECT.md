@@ -159,7 +159,7 @@ The proxy also exposes `GET /health`, `GET /stats` and `POST /admin/runtime-env`
   - Standard proxy variables (`HTTPS_PROXY`, `HTTP_PROXY`, `NO_PROXY`) are honoured for all upstream traffic.
   - A custom CA bundle in PEM format (mirroring `HEADROOM_CA_BUNDLE`) is added to the trusted certificates, for TLS-inspecting corporate proxies.
   - The operating system's certificate store can be used where the native image supports it, with the PEM bundle as the reliable fallback.
-  - Disabling strict TLS (mirroring `HEADROOM_TLS_STRICT=0`) is possible but logs a loud warning at every start.
+  - Certificates are always checked. `HEADROOM_TLS_STRICT=0` needs no equivalent (see `MILESTONES.md`).
   - The ONNX Runtime and model downloads go through the same proxy and certificate settings, and both can be pre-provisioned for networks that block them (see Kompress).
 
 ### Security defaults

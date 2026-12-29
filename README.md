@@ -53,9 +53,11 @@ svigrum mcp install      # lets the agent call compress, retrieve and stats itse
 | `SVIGRUM_STATELESS=1` | Records no figures |
 | `OPENAI_TARGET_API_URL`, `ANTHROPIC_TARGET_API_URL` | Upstreams |
 | `GITHUB_COPILOT_API_URL`, `GITHUB_COPILOT_ENTERPRISE_URL` | Model host for subscriptions, when GitHub's own answer is not the right one |
+| `SVIGRUM_PROXY_TOKEN` | Other machines must send this token, as `Authorization: Bearer` or `X-Svigrum-Proxy-Token`. Needed for any address other than `127.0.0.1` |
+| `SVIGRUM_ALLOW_UNAUTHENTICATED_BIND=1` | Listens on such an address without a token. Whoever reaches the port then uses your credentials |
+| `SVIGRUM_REQUEST_TIMEOUT_SECONDS` | How long a provider may stay silent, before and during an answer (default 300) |
 | `HTTPS_PROXY`, `HTTP_PROXY`, `NO_PROXY` | Corporate proxy (`http://` proxies only) |
 | `SVIGRUM_CA_BUNDLE` | PEM file with extra trusted certificates |
-| `SVIGRUM_TLS_STRICT=0` | Turns certificate checks off; for diagnosis only |
 | `SVIGRUM_DEBUG=1` | Logs request sizes and routing, never contents |
 
 Each `SVIGRUM_` variable also works with Headroom's `HEADROOM_` prefix, and can be set without a prefix in `~/.svigrum/config.properties`.
@@ -113,11 +115,12 @@ The parity tests compare the output with recorded answers of Headroom, in `svigr
 | Tokens in operating system secret stores, and the version of an installed VS Code extension, are not read | `copilot-auth login` and the variables cover the need |
 | After a session, `wrap` warns if nothing went through the proxy | Headroom searches the CLI's files for `COPILOT_API_URL`, which is no longer possible |
 | WebSocket connections are refused; Copilot CLI uses plain HTTP by default | Not needed so far |
+| Failed requests are not repeated, not limited in number, and not answered from a cache | The agent repeats them itself, and sees every answer as the provider gave it |
+| `HEADROOM_TLS_STRICT` has no effect. Certificates are always checked | It relaxes a check of OpenSSL that Java does not make, so company certificates work without it |
 | Requests from web pages are refused | A page could otherwise use the local proxy |
 | Kompress, the model that shortens prose, is off unless `SVIGRUM_KOMPRESS=1` is set | With it, Headroom itself was slower by seconds for each large output, and on logs, search results and diffs it saved less than without it. When it is on, the result is the same as Headroom's |
 | HTML passes through unchanged | Headroom's reference image does not include its HTML extractor either |
 | Numbers in JSON objects that follow each other without commas keep their digits | Headroom rewrites `1.10` as `1.1` |
-| Prose in Chinese, Japanese or Korean is not shortened | Splitting it into words needs a large dictionary |
 | JSON from search and file tools is minified without rewriting its numbers | Headroom writes `7.50` as `7.5` |
 | In the Responses API too, no tool output is shortened in a way the model cannot undo | Headroom checks this only for local shell calls there |
 | The `powershell` tool is treated like `bash` | It is the CLI's shell on Windows |

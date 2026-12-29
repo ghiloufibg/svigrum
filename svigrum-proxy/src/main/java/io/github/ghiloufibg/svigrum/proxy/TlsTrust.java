@@ -26,7 +26,7 @@ import javax.net.ssl.X509ExtendedTrustManager;
 
 /**
  * Trusts the built-in certificates, the operating system's certificates and an optional PEM bundle.
- * A certificate accepted by any of them is trusted.
+ * A certificate accepted by any of them is trusted. There is no way to switch the checks off.
  */
 public final class TlsTrust {
   private static final System.Logger LOG = System.getLogger(TlsTrust.class.getName());
@@ -44,13 +44,6 @@ public final class TlsTrust {
     }
   }
 
-  public static boolean isStrict(final Settings settings) {
-    return settings
-        .get("TLS_STRICT")
-        .map(value -> !List.of("0", "false", "no", "off").contains(value.strip().toLowerCase()))
-        .orElse(true);
-  }
-
   /** Whether the operating system's certificates can be read. */
   public static boolean hasSystemCertificates() {
     return systemStore().isPresent();
@@ -58,13 +51,6 @@ public final class TlsTrust {
 
   private static TrustManager trustManager(final Settings settings)
       throws GeneralSecurityException {
-    if (!isStrict(settings)) {
-      LOG.log(
-          System.Logger.Level.WARNING,
-          "TLS VERIFICATION IS DISABLED (TLS_STRICT=0): anyone on the network can read this"
-              + " traffic, credentials included");
-      return new UnverifiedTrust();
-    }
     final List<Supplier<Optional<X509ExtendedTrustManager>>> trusted = new ArrayList<>();
     final Optional<X509ExtendedTrustManager> builtIn = Optional.of(managerFor(null));
     trusted.add(() -> builtIn);
@@ -238,35 +224,6 @@ public final class TlsTrust {
           .flatMap(source -> source.get().stream())
           .flatMap(manager -> List.of(manager.getAcceptedIssuers()).stream())
           .toArray(X509Certificate[]::new);
-    }
-  }
-
-  private static final class UnverifiedTrust extends X509ExtendedTrustManager {
-    @Override
-    public void checkClientTrusted(
-        final X509Certificate[] chain, final String type, final Socket socket) {}
-
-    @Override
-    public void checkServerTrusted(
-        final X509Certificate[] chain, final String type, final Socket socket) {}
-
-    @Override
-    public void checkClientTrusted(
-        final X509Certificate[] chain, final String type, final SSLEngine engine) {}
-
-    @Override
-    public void checkServerTrusted(
-        final X509Certificate[] chain, final String type, final SSLEngine engine) {}
-
-    @Override
-    public void checkClientTrusted(final X509Certificate[] chain, final String type) {}
-
-    @Override
-    public void checkServerTrusted(final X509Certificate[] chain, final String type) {}
-
-    @Override
-    public X509Certificate[] getAcceptedIssuers() {
-      return new X509Certificate[0];
     }
   }
 }

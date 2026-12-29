@@ -1,7 +1,6 @@
 package io.github.ghiloufibg.svigrum.proxy;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.github.ghiloufibg.svigrum.core.Settings;
@@ -82,13 +81,5 @@ class NetworkSettingsTest {
           .isInstanceOf(SvigrumConfigException.class)
           .hasMessageContaining(path.toString());
     }
-  }
-
-  @Test
-  void strictness_can_be_disabled() {
-    final Settings settings = Settings.of(Map.of("HEADROOM_TLS_STRICT", "0"));
-    assertThat(TlsTrust.isStrict(settings)).isFalse();
-    assertThatCode(() -> TlsTrust.context(settings)).doesNotThrowAnyException();
-    assertThat(TlsTrust.isStrict(Settings.of(Map.of()))).isTrue();
   }
 }

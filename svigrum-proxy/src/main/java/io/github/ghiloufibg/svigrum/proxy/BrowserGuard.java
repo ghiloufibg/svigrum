@@ -31,7 +31,7 @@ final class BrowserGuard {
     }
   }
 
-  private static boolean isLocal(final String authority) {
+  static boolean isLocal(final String authority) {
     return authority != null
         && LOCAL_NAMES.contains(authority.toLowerCase(Locale.ROOT).replaceFirst(":\\d+$", ""));
   }

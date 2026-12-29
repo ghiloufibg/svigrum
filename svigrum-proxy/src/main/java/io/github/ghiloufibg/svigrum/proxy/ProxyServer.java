@@ -24,6 +24,7 @@ import java.io.FilterInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -31,6 +32,7 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -39,6 +41,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import java.util.zip.GZIPInputStream;
 
 /** The local HTTP server that the agent talks to. */
@@ -52,6 +55,7 @@ public final class ProxyServer implements AutoCloseable {
   private static final List<String> BYPASS = List.of("X-Svigrum-Bypass", "X-Headroom-Bypass");
   private static final Set<String> READABLE = Set.of("identity", "gzip");
   private static final long NO_BODY = -1;
+  private static final int MAX_FRAMES = 12;
   private static final Duration DOWNLOAD_TIMEOUT = Duration.ofSeconds(10);
   private static final long CHUNKED = 0;
 
@@ -63,6 +67,7 @@ public final class ProxyServer implements AutoCloseable {
   private final ProxyStats stats = new ProxyStats();
   private final Compression compression;
   private final SteeringSettings steering;
+  private final AccessGate gate;
   private final Optional<RequestLog> requestLog;
   private final Instant started = Instant.now();
 
@@ -71,6 +76,12 @@ public final class ProxyServer implements AutoCloseable {
       throws IOException {
     this.auth = auth;
     this.config = config;
+    this.gate = new AccessGate(settings);
+    final InetSocketAddress address = new InetSocketAddress(config.host(), config.port());
+    if (address.isUnresolved()) {
+      throw new SvigrumConfigException("Unknown host: " + config.host());
+    }
+    gate.checkListening(address.getAddress());
     this.steering = new SteeringSettings(settings);
     this.compression =
         new Compression(config.compression(), models(settings), new Steerer(steering), stats);
@@ -78,7 +89,7 @@ public final class ProxyServer implements AutoCloseable {
         settings.isOn("STATELESS")
             ? Optional.empty()
             : Optional.of(new RequestLog(settings.home()));
-    this.server = HttpServer.create(new InetSocketAddress(config.host(), config.port()), BACKLOG);
+    this.server = HttpServer.create(address, BACKLOG);
     this.upstream = new UpstreamClient(settings, config.connectTimeout());
     this.threads = Executors.newVirtualThreadPerTaskExecutor();
     server.setExecutor(threads);
@@ -102,10 +113,10 @@ public final class ProxyServer implements AutoCloseable {
     System.setProperty("sun.net.httpserver.nodelay", "true");
     try {
       final ProxyServer proxy = new ProxyServer(config, settings, auth);
-      if (!proxy.server.getAddress().getAddress().isLoopbackAddress()) {
+      if (proxy.gate.isOpenOn(proxy.server.getAddress().getAddress())) {
         LOG.log(
             System.Logger.Level.WARNING,
-            "Listening on {0}: other machines can reach this proxy, and it has no login",
+            "Listening on {0} without a token: whoever reaches this port can use the proxy",
             config.host());
       }
       proxy.server.start();
@@ -150,6 +161,12 @@ public final class ProxyServer implements AutoCloseable {
       }
       final Matcher project = PROJECT_PREFIX.matcher(exchange.getRequestURI().getRawPath());
       final String path = project.replaceFirst("");
+      if (!gate.allows(
+          caller(exchange), exchange.getRequestMethod(), path, exchange.getRequestHeaders())) {
+        LOG.log(System.Logger.Level.WARNING, "Refused a request without a valid proxy token");
+        sendError(exchange, 401, "proxy_token_required", "This proxy needs its token");
+        return;
+      }
       switch (path) {
         case "/health", "/livez", "/readyz" -> sendJson(exchange, 200, health());
         case "/stats" -> sendJson(exchange, 200, stats.toJson());
@@ -170,9 +187,22 @@ public final class ProxyServer implements AutoCloseable {
       LOG.log(System.Logger.Level.WARNING, e.getMessage());
       sendError(exchange, 401, "login_required", e.getMessage());
     } catch (final RuntimeException e) {
-      LOG.log(System.Logger.Level.ERROR, "Unexpected failure", e);
+      LOG.log(System.Logger.Level.ERROR, "Unexpected failure: " + describe(e));
       sendError(exchange, 500, "internal_error", "Svigrum failed to handle this request");
     }
+  }
+
+  private static InetAddress caller(final HttpExchange exchange) {
+    return exchange.getRemoteAddress().getAddress();
+  }
+
+  /** Without the message, which may quote a request. */
+  private static String describe(final RuntimeException e) {
+    return e.getClass().getName()
+        + Arrays.stream(e.getStackTrace())
+            .limit(MAX_FRAMES)
+            .map(frame -> "\n    at " + frame)
+            .collect(Collectors.joining());
   }
 
   private Json.Obj health() {
@@ -187,7 +217,7 @@ public final class ProxyServer implements AutoCloseable {
   }
 
   private void changeSettings(final HttpExchange exchange) throws IOException {
-    if (!exchange.getRemoteAddress().getAddress().isLoopbackAddress()) {
+    if (!AccessGate.isLocal(caller(exchange), exchange.getRequestHeaders())) {
       sendError(exchange, 403, "local_only", "Settings can only be changed from this machine");
       return;
     }
@@ -209,7 +239,7 @@ public final class ProxyServer implements AutoCloseable {
 
   /** Gives originals to people and local tools; the model gets them through its tool. */
   private void retrieve(final HttpExchange exchange, final String path) throws IOException {
-    if (!exchange.getRemoteAddress().getAddress().isLoopbackAddress()) {
+    if (!AccessGate.isLocal(caller(exchange), exchange.getRequestHeaders())) {
       sendError(exchange, 403, "local_only", "Originals are only given to this machine");
       return;
     }
@@ -342,6 +372,9 @@ public final class ProxyServer implements AutoCloseable {
                     : HttpClient.Version.HTTP_1_1);
     final Map<String, List<String>> headers =
         ForwardedHeaders.toUpstream(exchange.getRequestHeaders());
+    headers.computeIfPresent(
+        "Authorization",
+        (name, values) -> values.stream().anyMatch(gate::isOwnCredential) ? null : values);
     if (purpose != Purpose.RELAY) {
       headers.computeIfPresent("Accept-Encoding", (name, values) -> List.of("identity"));
     }
@@ -411,14 +444,20 @@ public final class ProxyServer implements AutoCloseable {
 
   private InputStream decoded(final HttpResponse<InputStream> response) throws IOException {
     final InputStream source = watched(response.body());
-    return response.headers().firstValue("content-encoding").filter("gzip"::equals).isPresent()
-        ? new GZIPInputStream(source)
-        : source;
+    if (response.headers().firstValue("content-encoding").filter("gzip"::equals).isEmpty()) {
+      return source;
+    }
+    try {
+      return new GZIPInputStream(source);
+    } catch (final IOException e) {
+      source.close();
+      throw e;
+    }
   }
 
   /** Counts answers that break off. */
   private InputStream watched(final InputStream source) {
-    return new FilterInputStream(source) {
+    return new FilterInputStream(new StallGuard(source, config.responseTimeout())) {
       @Override
       public int read(final byte[] target, final int offset, final int length) throws IOException {
         try {

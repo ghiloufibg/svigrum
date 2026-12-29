@@ -13,12 +13,15 @@ import io.github.ghiloufibg.svigrum.testkit.Reply;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.UncheckedIOException;
 import java.net.InetAddress;
+import java.net.ServerSocket;
 import java.net.Socket;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.net.http.HttpTimeoutException;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
@@ -240,6 +243,57 @@ class ProxyServerTest {
     final byte[] stats = send(request("/stats").GET()).body();
     return io.github.ghiloufibg.svigrum.core.json.JsonWriter.COMPACT.write(
         JsonReader.readObject(stats).get(name));
+  }
+
+  @Test
+  void the_token_of_the_proxy_does_not_reach_the_provider() throws Exception {
+    final Settings settings =
+        Settings.of(Map.of("SVIGRUM_PROXY_TOKEN", "mine", "SVIGRUM_STATELESS", "1"));
+    try (ProxyServer guarded =
+        ProxyServer.start(
+            ProxyConfig.from(settings).withPort(0).withOpenAiUrl(provider.url()), settings)) {
+      send(
+          HttpRequest.newBuilder(
+                  URI.create("http://127.0.0.1:" + guarded.port() + "/v1/chat/completions"))
+              .header("Authorization", "Bearer mine")
+              .POST(body("{}")));
+    }
+    assertThat(provider.requests().getFirst().headers()).doesNotContainKey("Authorization");
+  }
+
+  @Test
+  void a_stream_that_falls_silent_is_given_up() throws Exception {
+    final Settings settings =
+        Settings.of(Map.of("SVIGRUM_REQUEST_TIMEOUT_SECONDS", "1", "SVIGRUM_STATELESS", "1"));
+    try (ServerSocket silent = new ServerSocket(0, 1, InetAddress.getLoopbackAddress());
+        ProxyServer impatient =
+            ProxyServer.start(
+                ProxyConfig.from(settings)
+                    .withPort(0)
+                    .withOpenAiUrl("http://127.0.0.1:" + silent.getLocalPort()),
+                settings)) {
+      Thread.ofVirtual()
+          .start(
+              () -> {
+                try {
+                  silent
+                      .accept()
+                      .getOutputStream()
+                      .write("HTTP/1.1 200 OK\r\nContent-Length: 9\r\n\r\nabc".getBytes(UTF_8));
+                } catch (final IOException e) {
+                  throw new UncheckedIOException(e);
+                }
+              });
+      assertThatThrownBy(
+              () ->
+                  send(
+                      HttpRequest.newBuilder(
+                              URI.create("http://127.0.0.1:" + impatient.port() + "/v1/responses"))
+                          .timeout(Duration.ofSeconds(20))
+                          .POST(body("{}"))))
+          .isInstanceOf(IOException.class)
+          .isNotInstanceOf(HttpTimeoutException.class);
+    }
   }
 
   @Test
