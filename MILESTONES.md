@@ -236,7 +236,8 @@ One compressor per session, each merged only when its corpus is green. Order: hi
 - [ ] Run the real CLI in native mode, with a fake or a real GitHub; so far it stops before its first request
 - [ ] Go through "Intended differences" in the README and the `replaced` rows of the inventory: port what Headroom does, and keep only what the rule allows
 - [ ] Kompress settings: per API, and without the fallback
-- [ ] Repeat failed requests; request and token limits; answers from the cache, with Headroom's rules for when each applies
+- [x] Repeat failed requests; request and token limits
+- [ ] Answers from the cache, for requests that are not streamed
 - [ ] Headroom's policies for beta headers, session affinity and trusted upstreams
 - [ ] Settings that are off by default: read maturation, system compaction, lossless mode, model routing, staged activation
 - [ ] Bring back originals that the next request will need (`context_tracker`), and learn cache lifetimes

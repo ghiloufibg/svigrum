@@ -230,9 +230,9 @@ headroom/proxy/provider_usage.py	The provider's own billed input-token count, fr
 headroom/proxy/proxy_mode_policy.py	Pure proxy mode normalization policy.	1/1	svigrum-transforms	M5	ported
 headroom/proxy/python_forwarder_mode_policy.py	Python forwarder mode resolution policy.	1/1	svigrum-proxy	M3	replaced: JsonDocument, which only writes the parts that changed
 headroom/proxy/query_log_policy.py	Privacy-preserving query identifiers for proxy logs.	2/4	svigrum-proxy	M3	replaced: no request content is ever logged
-headroom/proxy/rate_limit_identity.py	Who a request is charged to, for the proxy's request/token rate limits.	5/5	svigrum-proxy	M3	planned M11
-headroom/proxy/rate_limit_policy.py	Pure token-bucket rate-limit policy helpers.	2/2	svigrum-proxy	M3	planned M11
-headroom/proxy/rate_limiter.py	Token bucket rate limiter for the Headroom proxy.	7/8	svigrum-proxy	M3	planned M11
+headroom/proxy/rate_limit_identity.py	Who a request is charged to, for the proxy's request/token rate limits.	5/5	svigrum-proxy	M3	ported
+headroom/proxy/rate_limit_policy.py	Pure token-bucket rate-limit policy helpers.	2/2	svigrum-proxy	M3	ported
+headroom/proxy/rate_limiter.py	Token bucket rate limiter for the Headroom proxy.	7/8	svigrum-proxy	M3	ported
 headroom/proxy/request_body_limit.py	Request-body ceiling enforced as a raw ASGI layer.	6/9	svigrum-proxy	M3	replaced: ProxyConfig, SVIGRUM_MAX_BODY_MB
 headroom/proxy/request_limit_policy.py	Validation policy for proxy request and stream limits.	1/3	svigrum-proxy	M3	replaced: ProxyConfig, SVIGRUM_MAX_BODY_MB
 headroom/proxy/request_logger.py	Request logger for the Headroom proxy.	3/8	svigrum-proxy	M3	replaced: RequestLog

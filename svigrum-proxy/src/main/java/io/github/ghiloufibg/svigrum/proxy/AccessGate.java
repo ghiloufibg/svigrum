@@ -65,6 +65,11 @@ final class AccessGate {
             .anyMatch(this::isToken);
   }
 
+  /** Whether the caller, who may use the proxy, is known to be its user or to hold its token. */
+  boolean isTrusted(final InetAddress caller, final Headers headers) {
+    return isLocal(caller, headers) || token.isPresent();
+  }
+
   /** Whether this header only serves to use the proxy, and must not reach a provider. */
   boolean isOwnCredential(final String authorization) {
     return authorization != null && isToken(credential(authorization));

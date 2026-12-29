@@ -72,6 +72,9 @@ Without `COPILOT_PROVIDER_API_KEY`, `wrap copilot` uses your GitHub login if it 
 | `SVIGRUM_OUTPUT_HOLDOUT` | Share of conversations that are left alone, such as `0.1`. `output-savings` needs it to compare |
 | `SVIGRUM_DETECT_BACKEND` | `magika` recognizes content with a small model (default on Linux and macOS), `regex` with rules (default on Windows) |
 | `SVIGRUM_OFFLINE=1` or `HF_HUB_OFFLINE=1` | Downloads nothing. Models that are already in `~/.svigrum/models` are still used |
+| `SVIGRUM_RETRY_MAX_ATTEMPTS`, `SVIGRUM_RETRY_BASE_DELAY_MS`, `SVIGRUM_RETRY_MAX_DELAY_MS` | How often a request to a model is tried when the provider is overloaded or unreachable (3), and the shortest and longest wait in between (1000 and 30000) |
+| `SVIGRUM_RPM`, `SVIGRUM_TPM` | Requests (60) and tokens (unlimited) that each caller may send in a minute |
+| `SVIGRUM_NO_RATE_LIMIT=1` | No such limits |
 | `SVIGRUM_DISABLE_KOMPRESS=1` | Does not shorten prose with a language model, see "Models" |
 | `HF_ENDPOINT` | A mirror of `https://huggingface.co`, where Kompress comes from |
 | `ORT_DYLIB_PATH` | Your own copy of the ONNX Runtime library (1.17 or later) |
@@ -142,7 +145,8 @@ The parity tests compare the output with recorded answers of Headroom, in `svigr
 | Tokens in operating system secret stores, and the version of an installed VS Code extension, are not read | `copilot-auth login` and the variables cover the need |
 | After a session, `wrap` warns if nothing went through the proxy | Headroom searches the CLI's files for `COPILOT_API_URL`, which is no longer possible |
 | WebSocket connections are refused; Copilot CLI uses plain HTTP by default | Not needed so far |
-| Failed requests are not repeated, not limited in number, and not answered from a cache | The agent repeats them itself, and sees every answer as the provider gave it |
+| Requests are never answered from a cache | Not ported yet. Headroom only does so for answers that are not streamed, and the CLI streams |
+| When the limit per minute is reached, the answer names the time to wait in `Retry-After` | Headroom only writes it in the message |
 | `HEADROOM_TLS_STRICT` has no effect. Certificates are always checked | It relaxes a check of OpenSSL that Java does not make, so company certificates work without it |
 | Requests from web pages are refused | A page could otherwise use the local proxy |
 | HTML passes through unchanged | Headroom's reference image does not include its HTML extractor either |
@@ -172,7 +176,7 @@ The parity tests compare the output with recorded answers of Headroom, in `svigr
 
 Never: support for other agents and IDEs, reports to Headroom's makers, and what Headroom's reference image lacks as well: compression of images and source code, and HTML extraction.
 
-Not yet, see M11 to M15 in `MILESTONES.md`: prices, budgets and the dashboard; durable setup; memory; other backends; rate limits, repeated requests and the answer cache. `svigrum-parity/inventory.tsv` has the state of each file of Headroom.
+Not yet, see M11 to M15 in `MILESTONES.md`: prices, budgets and the dashboard; durable setup; memory; other backends; the answer cache. `svigrum-parity/inventory.tsv` has the state of each file of Headroom.
 
 ## Licence
 

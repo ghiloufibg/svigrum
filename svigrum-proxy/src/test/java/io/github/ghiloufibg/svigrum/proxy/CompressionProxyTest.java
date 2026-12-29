@@ -188,7 +188,7 @@ class CompressionProxyTest {
 
   @Test
   void figures_are_recorded_without_any_content() throws Exception {
-    provider.reply(answer(20), new Reply.Raw(500, Map.of(), new byte[0]));
+    provider.reply(answer(20), new Reply.Raw(400, Map.of(), new byte[0]));
     post("/v1/chat/completions", chat("A very secret question"));
     post("/v1/chat/completions", chat("A question that fails"));
 

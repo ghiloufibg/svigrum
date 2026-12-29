@@ -39,6 +39,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.function.BiFunction;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -68,6 +69,8 @@ public final class ProxyServer implements AutoCloseable {
   private final Compression compression;
   private final SteeringSettings steering;
   private final AccessGate gate;
+  private final Retries retries;
+  private final Optional<RateLimit> limit;
   private final Optional<RequestLog> requestLog;
   private final Instant started = Instant.now();
 
@@ -77,6 +80,8 @@ public final class ProxyServer implements AutoCloseable {
     this.auth = auth;
     this.config = config;
     this.gate = new AccessGate(settings);
+    this.retries = Retries.from(settings);
+    this.limit = RateLimit.from(settings);
     final InetSocketAddress address = new InetSocketAddress(config.host(), config.port());
     if (address.isUnresolved()) {
       throw new SvigrumConfigException("Unknown host: " + config.host());
@@ -285,10 +290,15 @@ public final class ProxyServer implements AutoCloseable {
       sendError(exchange, 413, "request_too_large", "Request body too large");
       return;
     }
+    final Optional<ApiFormat> model =
+        exchange.getRequestMethod().equals("POST") ? ApiFormat.ofPath(path) : Optional.empty();
+    if (model.isPresent() && isLimited(exchange, RateLimit::request)) {
+      return;
+    }
     final AuthMode mode = AuthClassifier.classify(exchange.getRequestHeaders()::getFirst);
     final Optional<Compression.Prepared> prepared =
         isCompressible(exchange)
-            ? ApiFormat.ofPath(path).flatMap(format -> compression.prepare(format, body, mode))
+            ? model.flatMap(format -> compression.prepare(format, body, mode))
             : Optional.empty();
     final byte[] outgoing = prepared.map(Compression.Prepared::body).orElse(body);
     stats.request(mode, body.length, outgoing.length);
@@ -301,13 +311,23 @@ public final class ProxyServer implements AutoCloseable {
         String.valueOf(body.length),
         String.valueOf(outgoing.length));
     if (prepared.isEmpty()) {
-      relay(exchange, upstream.send(upstreamRequest(exchange, path, outgoing, Purpose.RELAY)));
+      final HttpRequest unchanged = upstreamRequest(exchange, path, outgoing, Purpose.RELAY);
+      relay(
+          exchange,
+          model.isPresent()
+              ? retries.send(() -> isStreamed(body), () -> upstream.send(unchanged))
+              : upstream.send(unchanged));
       return;
     }
     final Compression.Prepared request = prepared.get();
+    final long tokens = request.figures().tokens();
+    if (isLimited(exchange, (rates, caller) -> rates.tokens(caller, tokens))) {
+      return;
+    }
     final Purpose purpose = request.mustReadAnswer() ? Purpose.READ_ANSWER : Purpose.RELAY;
+    final HttpRequest compressed = upstreamRequest(exchange, path, outgoing, purpose);
     final HttpResponse<InputStream> response =
-        upstream.send(upstreamRequest(exchange, path, outgoing, purpose));
+        retries.send(() -> isStreamed(body), () -> upstream.send(compressed));
     if (response.statusCode() != 200) {
       relay(exchange, response);
       return;
@@ -323,6 +343,43 @@ public final class ProxyServer implements AutoCloseable {
     recorder.complete();
   }
 
+  /** Refuses a request that exceeds a limit. */
+  private boolean isLimited(
+      final HttpExchange exchange,
+      final BiFunction<RateLimit, String, Optional<Duration>> waitingTime)
+      throws IOException {
+    if (limit.isEmpty()) {
+      return false;
+    }
+    final Headers headers = exchange.getRequestHeaders();
+    final InetAddress address = caller(exchange);
+    final Optional<Duration> wait =
+        waitingTime.apply(
+            limit.get(), limit.get().caller(address, headers, gate.isTrusted(address, headers)));
+    if (wait.isEmpty()) {
+      return false;
+    }
+    final long seconds = wait.get().toSeconds() + 1;
+    LOG.log(System.Logger.Level.WARNING, "Refused a request that exceeds the limit per minute");
+    exchange.getResponseHeaders().set("Retry-After", String.valueOf(seconds));
+    sendError(
+        exchange,
+        429,
+        "rate_limited",
+        "Too much for this minute: try again in "
+            + seconds
+            + " s, or change SVIGRUM_RPM or SVIGRUM_TPM");
+    return true;
+  }
+
+  private static boolean isStreamed(final byte[] body) {
+    try {
+      return Json.of(true).equals(JsonReader.readObject(body).get("stream"));
+    } catch (final SvigrumWireFormatException e) {
+      return false;
+    }
+  }
+
   private static boolean isCompressible(final HttpExchange exchange) {
     final Headers headers = exchange.getRequestHeaders();
     return exchange.getRequestMethod().equals("POST")
@@ -333,10 +390,10 @@ public final class ProxyServer implements AutoCloseable {
   /** Continues an answer in which the model asked for an original. */
   private RetrievalLoop.Answer send(
       final HttpExchange exchange, final String path, final Json.Obj request) throws IOException {
+    final HttpRequest continued =
+        upstreamRequest(exchange, path, JsonWriter.COMPACT.writeBytes(request), Purpose.CONTINUE);
     final HttpResponse<InputStream> response =
-        upstream.send(
-            upstreamRequest(
-                exchange, path, JsonWriter.COMPACT.writeBytes(request), Purpose.CONTINUE));
+        retries.send(() -> false, () -> upstream.send(continued));
     return new RetrievalLoop.Answer(response.statusCode(), decoded(response));
   }
 

@@ -40,6 +40,10 @@ class ProxyServerTest {
               "1",
               "SVIGRUM_STATELESS",
               "1",
+              "SVIGRUM_RETRY_BASE_DELAY_MS",
+              "1",
+              "SVIGRUM_RETRY_MAX_DELAY_MS",
+              "5",
               "SVIGRUM_DETECT_BACKEND",
               "regex"));
 
@@ -123,8 +127,8 @@ class ProxyServerTest {
   @ParameterizedTest
   @ValueSource(ints = {400, 401, 429, 500, 529})
   void upstream_errors_reach_the_agent_unchanged(final int status) throws Exception {
-    provider.reply(
-        new Reply.Raw(status, Map.of("Retry-After", "7"), "{\"error\":".getBytes(UTF_8)));
+    provider.rule(
+        any -> new Reply.Raw(status, Map.of("Retry-After", "7"), "{\"error\":".getBytes(UTF_8)));
     final HttpResponse<byte[]> response = send(request("/v1/responses").POST(body("{}")));
     assertThat(response.statusCode()).isEqualTo(status);
     assertThat(response.headers().firstValue("retry-after")).contains("7");
