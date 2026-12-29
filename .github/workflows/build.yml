@@ -37,6 +37,11 @@ jobs:
           - os: ubuntu-latest
             built: svigrum
             released: svigrum-linux-x64
+            platform: linux/amd64
+          - os: ubuntu-24.04-arm
+            built: svigrum
+            released: svigrum-linux-arm64
+            platform: linux/arm64
           - os: windows-latest
             built: svigrum.exe
             released: svigrum-windows-x64.exe
@@ -74,7 +79,8 @@ jobs:
       - name: Build the image
         if: runner.os == 'Linux'
         run: |
-          cp svigrum-linux-x64 svigrum
+          mkdir -p "${{ matrix.platform }}"
+          cp "${{ matrix.released }}" "${{ matrix.platform }}/svigrum"
           docker build --tag svigrum .
       - name: It refuses to serve everyone
         if: runner.os == 'Linux'

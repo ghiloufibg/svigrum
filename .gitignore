@@ -4,3 +4,4 @@ claudedocs/
 .idea/
 *.iml
 __pycache__/
+/linux/
