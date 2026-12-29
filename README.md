@@ -229,21 +229,23 @@ Native Linux x64 executable, on a shared 4-core cloud machine with a local upstr
 | Measure | Target | Result |
 |---|---|---|
 | Start until the port answers | 100 ms | 11 ms (median of 11) |
-| Added latency, 113 kB per request on average | 5 ms at the median, 50 ms at the 99th percentile | 4.3 to 5.3 ms, and 45 to 55 ms, in repeated runs |
-| The same with only large outputs, 222 kB per request | | 12 ms and 101 ms |
+| Added latency, 113 kB per request on average | 5 ms at the median, 50 ms at the 99th percentile | 4.1 and 4.4 ms, and 43 and 45 ms, in two runs |
+| The same with only large outputs, 226 kB per request | | 13 ms and 85 ms |
 | Delay of each streamed piece of an answer | 1 ms | 0.4 ms at the median, 0.7 ms at the 99th percentile |
-| Memory, at its highest during these sessions | 150 MB | 147 MB, or 154 MB with only large outputs |
-| Executable size | | 47 MB |
+| Memory, at its highest during these sessions | 150 MB | 147 and 150 MB, or 173 MB with only large outputs |
+| Executable size | | 50 MB |
 
-About 3 ms per new output, and most of the time of JSON with many parts, are spent in the Magika model. `SVIGRUM_DETECT_BACKEND=regex` avoids that: 10.7 ms and 35 ms with large outputs, and 74 MB.
+About 3 ms per new output, and most of the time of JSON with many parts, are spent in the Magika model. `SVIGRUM_DETECT_BACKEND=regex` avoids that: 12 ms and 53 ms with large outputs, and 96 MB.
 
-With Kompress, on the same machine and with fewer sessions, as they take so long:
+With Kompress, on the same machine and with 5 sessions, as they take so long:
 
 | Sessions | Added latency, median / 95th percentile | Bytes forwarded | Highest memory |
 |---|---|---|---|
-| Logs, search results, diffs and JSON, without Kompress | 2.9 ms / 27 ms | 88.5% | see above |
-| The same with Kompress | 2.8 ms / 5.6 s | 91.6% | 832 MB |
-| Only prose, without Kompress | 14 ms / 22 ms | 84.7% | see above |
-| The same with Kompress | 446 ms / 1.9 s | 81.3% | 835 MB |
+| Logs, search results, diffs and JSON, without Kompress | 4.5 ms / 29 ms | 92.7% | see above |
+| The same with Kompress | 4.6 ms / 9.8 s | 93.8% | 822 MB |
+| Only prose, without Kompress | 11 ms / 30 ms | 87.3% | see above |
+| The same with Kompress | 647 ms / 5.1 s | 84.2% | 830 MB |
+
+So for what tools usually write, Kompress costs seconds and here even sent slightly more. For prose it sent 3% less.
 
 These figures say how fast it is, not how much it saves: savings depend on what the agent does.

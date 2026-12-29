@@ -247,7 +247,7 @@ One compressor per session, each merged only when its corpus is green. Order: hi
 
 ## M13: Release 1.0
 
-- [ ] Performance and memory are measured again, with Kompress on
+- [x] Performance and memory are measured again, with Kompress on
 - [ ] **(owner)** One session with a real subscription, also in native mode, which the real CLI only starts after reaching GitHub
 - [ ] **(owner)** Push the version tag
 
