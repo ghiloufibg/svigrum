@@ -22,7 +22,7 @@ class TokenizerParityTest {
   private static final ModelStore STORE =
       new ModelStore(
           Path.of(System.getProperty("svigrum.models", "unused"), "models"),
-          false,
+          source -> true,
           () -> HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NORMAL).build());
 
   @Test

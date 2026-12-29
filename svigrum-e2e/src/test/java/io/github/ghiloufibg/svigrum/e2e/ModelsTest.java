@@ -36,6 +36,8 @@ class ModelsTest {
         Map.of(
             "SVIGRUM_HOME",
             System.getProperty("svigrum.models"),
+            "SVIGRUM_ALLOW_PUBLIC_DOWNLOADS",
+            "1",
             "SVIGRUM_STATELESS",
             "1",
             "SVIGRUM_DETECT_BACKEND",

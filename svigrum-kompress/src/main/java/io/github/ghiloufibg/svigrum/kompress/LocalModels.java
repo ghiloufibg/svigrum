@@ -18,7 +18,9 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
 
@@ -27,6 +29,8 @@ public final class LocalModels {
   private static final System.Logger LOG = System.getLogger(LocalModels.class.getName());
   private static final String PACKAGES = "https://files.pythonhosted.org";
   private static final String MODELS = "https://huggingface.co";
+  private static final Set<String> PUBLIC_HOSTS =
+      Set.of(URI.create(PACKAGES).getHost(), URI.create(MODELS).getHost());
   private static final Duration MAX_TIME = Duration.ofSeconds(15);
   private static final int MAX_FAILURES = 3;
 
@@ -52,7 +56,7 @@ public final class LocalModels {
 
   private LocalModels(final Settings settings, final Supplier<HttpClient> client) {
     this.settings = settings;
-    store = new ModelStore(settings.home().resolve("models"), isOffline(settings), client);
+    store = new ModelStore(settings.home().resolve("models"), mayDownload(settings), client);
     packages = URI.create(settings.get("PACKAGES_URL").orElse(PACKAGES));
     models = URI.create(settings.environment("HF_ENDPOINT").orElse(MODELS));
   }
@@ -217,6 +221,21 @@ public final class LocalModels {
   static boolean isOffline(final Settings settings) {
     return settings.isOn("OFFLINE")
         || Settings.isTrue(settings.environment("HF_HUB_OFFLINE").orElse(""));
+  }
+
+  /**
+   * Where files may be downloaded from. A company must allow the public hosts itself, or name a
+   * mirror of its own: the proxy never reaches out to an address that nobody has chosen.
+   */
+  static Predicate<URI> mayDownload(final Settings settings) {
+    if (isOffline(settings)) {
+      return source -> false;
+    }
+    if (settings.isOn("ALLOW_PUBLIC_DOWNLOADS")) {
+      return source -> true;
+    }
+    return source ->
+        !PUBLIC_HOSTS.contains(String.valueOf(source.getHost()).toLowerCase(Locale.ROOT));
   }
 
   private synchronized OnnxRuntime runtime() {

@@ -55,7 +55,7 @@ class ModelStoreTest {
   }
 
   private ModelStore store(final boolean isOffline) {
-    return new ModelStore(folder, isOffline, () -> client);
+    return new ModelStore(folder, source -> !isOffline, () -> client);
   }
 
   private ModelFile file(final Optional<String> entry) throws Exception {

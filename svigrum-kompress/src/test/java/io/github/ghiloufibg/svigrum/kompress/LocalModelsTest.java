@@ -33,6 +33,29 @@ class LocalModelsTest {
   }
 
   @Test
+  void nothing_is_downloaded_from_a_public_host_unless_it_is_allowed() {
+    final URI packages = URI.create("https://files.pythonhosted.org/packages/a.whl");
+    final URI models = URI.create("https://huggingface.co/org/model/resolve/main/m.onnx");
+    final URI mirror = URI.create("https://mirror.internal.example/m.onnx");
+
+    final var byDefault = LocalModels.mayDownload(Settings.of(Map.of()));
+    assertThat(byDefault.test(packages)).isFalse();
+    assertThat(byDefault.test(models)).isFalse();
+    assertThat(byDefault.test(mirror)).isTrue();
+
+    final var allowed =
+        LocalModels.mayDownload(Settings.of(Map.of("SVIGRUM_ALLOW_PUBLIC_DOWNLOADS", "1")));
+    assertThat(allowed.test(packages)).isTrue();
+    assertThat(allowed.test(models)).isTrue();
+
+    final var offline =
+        LocalModels.mayDownload(
+            Settings.of(Map.of("SVIGRUM_ALLOW_PUBLIC_DOWNLOADS", "1", "SVIGRUM_OFFLINE", "1")));
+    assertThat(offline.test(mirror)).isFalse();
+    assertThat(offline.test(packages)).isFalse();
+  }
+
+  @Test
   void downloads_can_be_switched_off() {
     assertThat(LocalModels.isOffline(Settings.of(Map.of()))).isFalse();
     assertThat(LocalModels.isOffline(Settings.of(Map.of("SVIGRUM_OFFLINE", "1")))).isTrue();
@@ -66,6 +89,8 @@ class LocalModelsTest {
     final Settings settings =
         Settings.of(
             Map.of(
+                "SVIGRUM_ALLOW_PUBLIC_DOWNLOADS",
+                "1",
                 "SVIGRUM_HOME",
                 folder.toString(),
                 "SVIGRUM_DETECT_BACKEND",
@@ -101,6 +126,7 @@ class LocalModelsTest {
     final AtomicInteger attempts = new AtomicInteger();
     final Map<String, String> settings = new HashMap<>(switches);
     settings.put("SVIGRUM_HOME", folder.toString());
+    settings.put("SVIGRUM_ALLOW_PUBLIC_DOWNLOADS", "1");
     try (Models models =
         LocalModels.open(
             Settings.of(settings),

@@ -4,6 +4,7 @@ import io.github.ghiloufibg.svigrum.core.SvigrumCompressionException;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
@@ -15,6 +16,7 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
 import java.util.HexFormat;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
@@ -28,12 +30,13 @@ final class ModelStore {
   private static final int MEGABYTE = 1_000_000;
 
   private final Path folder;
-  private final boolean isOffline;
+  private final Predicate<URI> mayDownload;
   private final Supplier<HttpClient> client;
 
-  ModelStore(final Path folder, final boolean isOffline, final Supplier<HttpClient> client) {
+  ModelStore(
+      final Path folder, final Predicate<URI> mayDownload, final Supplier<HttpClient> client) {
     this.folder = folder;
-    this.isOffline = isOffline;
+    this.mayDownload = mayDownload;
     this.client = client;
   }
 
@@ -47,8 +50,13 @@ final class ModelStore {
         }
         LOG.log(System.Logger.Level.WARNING, "{0} is damaged and will be replaced", path);
       }
-      if (isOffline) {
-        throw new SvigrumCompressionException(path + " is missing, and downloads are switched off");
+      if (!mayDownload.test(file.source())) {
+        throw new SvigrumCompressionException(
+            path
+                + " is missing, and downloads from "
+                + file.source().getHost()
+                + " are not allowed: put the file there, name a mirror, or set"
+                + " SVIGRUM_ALLOW_PUBLIC_DOWNLOADS=1");
       }
       download(file, path);
       return path;

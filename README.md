@@ -84,7 +84,8 @@ Without `COPILOT_PROVIDER_API_KEY`, `wrap copilot` uses your GitHub login if it 
 | `SVIGRUM_VERBOSITY_LEVEL` | How short, from 1 to 4 (default 3) |
 | `SVIGRUM_OUTPUT_HOLDOUT` | Share of conversations that are left alone, such as `0.1`. `output-savings` needs it to compare |
 | `SVIGRUM_DETECT_BACKEND` | `magika` recognizes content with a small model (default on Linux and macOS), `regex` with rules (default on Windows) |
-| `SVIGRUM_OFFLINE=1` or `HF_HUB_OFFLINE=1` | Downloads nothing. Models that are already in `~/.svigrum/models` are still used |
+| `SVIGRUM_ALLOW_PUBLIC_DOWNLOADS=1` | Lets the program download the models and libraries it needs from `files.pythonhosted.org` and `huggingface.co`, each file checked against a built-in checksum. Without it nothing is fetched from those hosts: a mirror named by `SVIGRUM_PACKAGES_URL` or `HF_ENDPOINT` is used, and without models the rules recognize content |
+| `SVIGRUM_OFFLINE=1` or `HF_HUB_OFFLINE=1` | Downloads nothing, not even from a mirror. Models that are already in `~/.svigrum/models` are still used |
 | `SVIGRUM_RETRY_MAX_ATTEMPTS`, `SVIGRUM_RETRY_BASE_DELAY_MS`, `SVIGRUM_RETRY_MAX_DELAY_MS` | How often a request to a model is tried when the provider is overloaded or unreachable (3), and the shortest and longest wait in between (1000 and 30000) |
 | `SVIGRUM_RPM`, `SVIGRUM_TPM` | Requests (60) and tokens (unlimited) that each caller may send in a minute |
 | `SVIGRUM_NO_RATE_LIMIT=1` | No such limits |
@@ -139,7 +140,7 @@ These are downloaded into `~/.svigrum/models`, each when it is first needed:
 | [Kompress-v2-base](https://huggingface.co/chopratejas/kompress-v2-base) (Apache 2.0) with the tokenizer of [ModernBERT](https://huggingface.co/answerdotai/ModernBERT-base) | Shortens prose of 64 words or more, only with `SVIGRUM_KOMPRESS=1` | 276 MB |
 | [all-MiniLM-L6-v2](https://huggingface.co/Qdrant/all-MiniLM-L6-v2-onnx) (Apache 2.0), only with `--memory` | Finds memories that fit a question | 91 MB |
 
-Every file must match a checksum that is built in, at each start. Requests never wait for a download: until a model is there, and if it cannot be had, rules recognize the content and prose is sent as it is. ONNX Runtime's own telemetry is switched off. Its C interface is called through Java's Foreign Function & Memory API, which works in the native executables on all three systems, so JNI is not used.
+Nothing is downloaded from `files.pythonhosted.org` or `huggingface.co` unless `SVIGRUM_ALLOW_PUBLIC_DOWNLOADS=1` says so, so a network that allows only chosen addresses sees no other request than those to the providers. Copy the files to `~/.svigrum/models` or name an internal mirror (`SVIGRUM_PACKAGES_URL`, `HF_ENDPOINT`) to use the models in such a network. Every file must match a checksum that is built in, at each start. Requests never wait for a download: until a model is there, and if it cannot be had, rules recognize the content and prose is sent as it is. ONNX Runtime's own telemetry is switched off. Its C interface is called through Java's Foreign Function & Memory API, which works in the native executables on all three systems, so JNI is not used.
 
 Kompress is off, because it needs seconds and about 830 MB of memory, and saves little on what tools usually write: see "Measurements". `SVIGRUM_KOMPRESS=1` turns it on, and without it the model is not downloaded. One request spends at most 15 seconds on it, and what is not finished by then is sent as it is. On a machine that needs more than 5 seconds for a short text, it is not used at all.
 
