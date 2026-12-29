@@ -53,6 +53,8 @@ public final class RequestCompressor implements AutoCloseable {
 
     /** Keeps originals for longer, because the model still sees their markers. */
     void renew(Set<String> keys);
+
+    Optional<String> original(String key);
   }
 
   /**
@@ -81,6 +83,7 @@ public final class RequestCompressor implements AutoCloseable {
   private record PromptSize(Json prompt, int tokens) {}
 
   private final CompressionMode mode;
+  private final Features features;
   private final Step step;
   private final Originals originals;
   private final Limits limits;
@@ -94,21 +97,24 @@ public final class RequestCompressor implements AutoCloseable {
 
   public RequestCompressor(
       final CompressionMode mode,
+      final Features features,
       final Limits limits,
       final Models models,
       final Originals originals) {
-    this(mode, limits, routers(mode, models), originals, System::nanoTime);
+    this(mode, features, limits, routers(mode, features, models), originals, System::nanoTime);
     // So that the first request need not wait for the vocabulary.
     threads.execute(() -> ModelTokens.of(""));
   }
 
   RequestCompressor(
       final CompressionMode mode,
+      final Features features,
       final Limits limits,
       final Step step,
       final Originals originals,
       final LongSupplier clock) {
     this.mode = mode;
+    this.features = features;
     this.limits = limits;
     this.step = step;
     this.originals = originals;
@@ -119,14 +125,17 @@ public final class RequestCompressor implements AutoCloseable {
             limits.threads(), Thread.ofPlatform().name("compressor-", 0).daemon().factory());
   }
 
-  static Step routers(final CompressionMode mode, final Models models) {
+  static Step routers(final CompressionMode mode, final Features features, final Models models) {
     final boolean isGrouped = mode == CompressionMode.TOKEN;
     final TokenEstimator estimator = new TokenEstimator();
     return (format, messages, start, canRetrieve, tokens) -> {
       // Prose cannot be shortened without losing something.
       final Models usable = canRetrieve ? models.forRequest() : models.withoutProse();
       final ContentRouter router = new ContentRouter(canRetrieve, isGrouped, usable, estimator);
-      final Rewritten fresh = StaleReads.replace(messages, start, canRetrieve);
+      final Rewritten fresh =
+          features.staleReads()
+              ? StaleReads.replace(messages, start, canRetrieve, features.unusedReads())
+              : new Rewritten(messages, Map.of(), Map.of());
       final Rewritten shorter =
           format == ApiFormat.RESPONSES
               ? new ItemRouter(router, tokens).rewrite(fresh.messages(), start)
@@ -214,8 +223,16 @@ public final class RequestCompressor implements AutoCloseable {
     if (!tools.compacted().items().isEmpty()) {
       compressed = compressed.with("tools", tools.compacted());
     }
-    if (!outgoing.equals(messages)) {
-      compressed = compressed.with(format.history(), new Json.Arr(outgoing));
+    // In cache mode, the next request would lack them and so miss the provider's cache.
+    final List<Json> expanded =
+        features.expansions()
+                && canRetrieve
+                && format == ApiFormat.ANTHROPIC
+                && mode == CompressionMode.TOKEN
+            ? Expansions.add(outgoing, originals::original)
+            : outgoing;
+    if (!expanded.equals(messages)) {
+      compressed = compressed.with(format.history(), new Json.Arr(expanded));
     }
     return new Result(
         compressed,

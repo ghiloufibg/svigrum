@@ -73,7 +73,10 @@ Without `COPILOT_PROVIDER_API_KEY`, `wrap copilot` uses your GitHub login if it 
 | `SVIGRUM_PORT`, `SVIGRUM_HOST` | Listening address |
 | `SVIGRUM_MODE`, or `--mode` | `cache` (default) only compresses what is new. `token` also compresses a history that it has not seen before |
 | `SVIGRUM_NO_OPTIMIZE=1`, or `--no-optimize` | Forwards everything unchanged |
-| `SVIGRUM_NO_CCR=1` | No retrieval tool, and so only compression that leaves nothing out |
+| `SVIGRUM_NO_CCR=1` | No retrieval tool, and so only compression that leaves nothing out, apart from reads of files that were changed later |
+| `SVIGRUM_LOSSLESS=1` | Like `SVIGRUM_NO_CCR`, and keeps those reads as well |
+| `SVIGRUM_READ_MATURATION=1` | With `token` mode, also replaces what was read from files that the model has not used for five turns, once the provider's cache has expired. The model can get it back |
+| `SVIGRUM_NO_CCR_PROACTIVE_EXPANSION=1` | With `token` mode and Anthropic models, originals that a new question seems to be about are sent along. This turns it off |
 | `SVIGRUM_CCR_TTL_SECONDS` | How long originals are kept |
 | `SVIGRUM_CCR_FILE` | Keeps originals in this file as well, for a proxy that is restarted. They are stored in plain text, readable only by you |
 | `SVIGRUM_OUTPUT_SHAPER=1` | Asks the model for shorter answers. Off by default |
@@ -186,7 +189,7 @@ The parity tests compare the output with recorded answers of Headroom, in `svigr
 
 Svigrúm is independent of the Headroom project and contacts nobody but your model provider, GitHub for sign-in, and the hosts its models are downloaded from. It has no usage data, feedback, update checks or export of metrics.
 
-Planned after 1.0, all of it local, see `MILESTONES.md`: more compression for long sessions, savings in money with a dashboard, and memory.
+Planned, all of it local, see `MILESTONES.md`: savings in money with a dashboard, and memory.
 
 Not planned: other agents and IDEs, model providers behind translation, and what Headroom's reference image lacks as well, which is compression of images and source code, and HTML extraction. `svigrum-parity/inventory.tsv` gives the reason for each file.
 

@@ -35,19 +35,25 @@ class RequestCompressorTest {
         }
 
         @Override
+        public Optional<String> original(final String key) {
+          return Optional.ofNullable(stored.get(key));
+        }
+
+        @Override
         public void renew(final Set<String> keys) {
           renewed.addAll(keys);
         }
       };
 
   private RequestCompressor compressor(final CompressionMode mode) {
-    return compressor(mode, RequestCompressor.routers(mode, Models.NONE));
+    return compressor(mode, RequestCompressor.routers(mode, Features.DEFAULT, Models.NONE));
   }
 
   private RequestCompressor compressor(
       final CompressionMode mode, final RequestCompressor.Step step) {
     return new RequestCompressor(
         mode,
+        Features.DEFAULT,
         new RequestCompressor.Limits(1, Duration.ofMillis(5000), 2, Duration.ofMinutes(1)),
         step,
         originals,
@@ -245,7 +251,7 @@ class RequestCompressorTest {
   @Test
   void a_failure_keeps_what_was_already_compressed() {
     final RequestCompressor.Step real =
-        RequestCompressor.routers(CompressionMode.CACHE, Models.NONE);
+        RequestCompressor.routers(CompressionMode.CACHE, Features.DEFAULT, Models.NONE);
     final RequestCompressor.Step fragile =
         (format, messages, start, canRetrieve, tokens) -> {
           if (messages.size() > 3) {
@@ -347,6 +353,72 @@ class RequestCompressorTest {
   }
 
   @Test
+  void reads_are_replaced_once_the_model_has_not_used_the_file_for_five_turns() {
+    final String text = "class A {}\n".repeat(200);
+    final List<Json> messages = new ArrayList<>(fileTurn(0, "view", text));
+    for (int i = 1; i <= 4; i++) {
+      messages.addAll(fileTurn(i, "bash", "Done"));
+    }
+    assertThat(StaleReads.replace(messages, 0, true, true).steps()).isEmpty();
+    messages.addAll(fileTurn(5, "bash", "Done"));
+    final Rewritten rewritten = StaleReads.replace(messages, 0, true, true);
+    assertThat(rewritten.steps()).containsEntry("unused_read", 1);
+    assertThat(rewritten.originals()).containsEntry(OriginalKey.of(text), text);
+    assertThat(((Json.Obj) rewritten.messages().get(1)).text("content"))
+        .startsWith("[Read of /a/A.java compressed after use")
+        .contains("hash=" + OriginalKey.of(text));
+    assertThat(StaleReads.replace(messages, 2, true, true).steps()).isEmpty();
+    assertThat(StaleReads.replace(messages, 0, false, true).steps()).isEmpty();
+    assertThat(StaleReads.replace(messages, 0, true, false).steps()).isEmpty();
+  }
+
+  @Test
+  void originals_come_back_behind_the_cache_mark_when_the_question_is_about_them() {
+    final Json result =
+        Json.object(
+            "role", Json.of("user"),
+            "content",
+                Json.array(
+                    Json.object(
+                        "type", Json.of("tool_result"),
+                        "tool_use_id", Json.of("1"),
+                        "content",
+                            Json.of(
+                                "src/login.py\n[9 lines left out. Retrieve more: hash="
+                                    + "0123456789abcdef01234567]"))));
+    final List<Json> related = List.of(result, asked("Explain login.py to me"));
+    final List<Json> longer = Expansions.add(related, key -> Optional.of("all of it"));
+    assertThat(longer.getFirst()).isEqualTo(result);
+    final List<Json> blocks = ((Json.Obj) longer.getLast()).list("content");
+    assertThat(blocks).hasSize(2);
+    assertThat(blocks.getFirst())
+        .isEqualTo(((Json.Obj) related.getLast()).list("content").getFirst());
+    assertThat(((Json.Obj) blocks.getLast()).text("text"))
+        .startsWith("<headroom_proactive_expansion>")
+        .contains("all of it");
+
+    final List<Json> unrelated = List.of(result, asked("Thanks, now write a poem"));
+    assertThat(Expansions.add(unrelated, key -> Optional.of("all"))).isEqualTo(unrelated);
+    assertThat(Expansions.add(related, key -> Optional.empty())).isEqualTo(related);
+    assertThat(Expansions.add(List.of(related.getLast(), result), key -> Optional.of("all")))
+        .hasSize(2)
+        .last()
+        .isEqualTo(result);
+  }
+
+  private static Json asked(final String text) {
+    return Json.object(
+        "role",
+        Json.of("user"),
+        "content",
+        Json.array(
+            Json.object(
+                "type", Json.of("text"),
+                "text", Json.of(text),
+                "cache_control", Json.object("type", Json.of("ephemeral")))));
+  }
+
+  @Test
   void a_patch_makes_reads_stale() {
     final Json read =
         Json.object(
@@ -376,7 +448,7 @@ class RequestCompressorTest {
             Json.of("apply_patch"),
             "input",
             Json.of("*** Begin Patch\n*** Update File: src/A.java\n@@\n-a\n+b\n*** End Patch"));
-    final Rewritten rewritten = StaleReads.replace(List.of(read, output, patch), 0, false);
+    final Rewritten rewritten = StaleReads.replace(List.of(read, output, patch), 0, false, false);
     assertThat(((Json.Obj) rewritten.messages().get(1)).text("output"))
         .startsWith("[Read content stale: /work/src/A.java")
         .doesNotContain("hash=");

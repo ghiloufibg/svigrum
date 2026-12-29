@@ -99,14 +99,14 @@ headroom/_version.py	Package version metadata.	5/9	svigrum-core	M1	replaced: Ver
 headroom/agent_savings.py	Shared token-savings profiles for coding agents.	6/8	svigrum-transforms	M5	ported
 headroom/cache/backends/sqlite.py	SQLite storage backend for CompressionStore.	16/25	svigrum-ccr	M6	replaced: StoreFile, without a native driver
 headroom/cache/compression_cache.py	Content-addressed compression cache with LRU eviction.	14/21	svigrum-transforms	M5	replaced: SentMessages
-headroom/cache/compression_feedback.py	Compression Feedback Loop for learning optimal compression strategies.	3/21	svigrum-ccr	M6	planned M14
+headroom/cache/compression_feedback.py	Compression Feedback Loop for learning optimal compression strategies.	3/21	svigrum-ccr	M6	excluded: nothing reads what it learns
 headroom/cache/compression_store.py	Compression Store for CCR (Compress-Cache-Retrieve) architecture.	18/41	svigrum-ccr	M6	ported
 headroom/cache/prefix_tracker.py	Prefix Cache Tracker — session-scoped state for cache-aware compression.	50/76	svigrum-transforms	M5	replaced: SentMessages
 headroom/cache/redis_client.py	Redis connections for state that several Headroom replicas share.	2/12	-	-	excluded: several proxies that share a store
 headroom/cache/result_store.py	SQLite tier behind the content router's in-memory compression cache.	6/9	svigrum-ccr	M6	replaced: SentMessages
 headroom/cache/shared_sessions.py	Session-aware ``/v1/compress`` state shared by several Headroom replicas.	1/14	-	-	excluded: several proxies that share a store
-headroom/cache/ttl_observations.py	Cache-TTL learning seam — the OSS half of the cross-provider TTL learner.	2/6	svigrum-transforms	M5	planned M14
-headroom/ccr/context_tracker.py	Multi-turn context tracking for CCR (Compress-Cache-Retrieve).	1/14	svigrum-ccr	M6	planned M14
+headroom/cache/ttl_observations.py	Cache-TTL learning seam — the OSS half of the cross-provider TTL learner.	2/6	svigrum-transforms	M5	excluded: needs an estimator that is run by hand
+headroom/ccr/context_tracker.py	Multi-turn context tracking for CCR (Compress-Cache-Retrieve).	1/14	svigrum-ccr	M6	ported
 headroom/ccr/mcp_http.py	Streamable HTTP transport helpers for the Headroom MCP server.	not traced	svigrum-mcp	M9	excluded: only standard input and output (PROJECT.md)
 headroom/ccr/mcp_server.py	Headroom MCP Server — Context engineering toolkit for AI coding tools.	1/33	svigrum-mcp	M9	replaced: McpServer and Tools
 headroom/ccr/response_handler.py	Response handling for CCR (Compress-Cache-Retrieve).	4/27	svigrum-ccr	M6	ported
@@ -242,8 +242,8 @@ headroom/proxy/runtime_env.py	Live (per-request) env knobs and a hot-reload over
 headroom/proxy/savings.py	One per-request savings record: counterfactual cost minus actual cost.	14/23	svigrum-metrics	M9	planned M15
 headroom/proxy/savings_attribution.py	Bounded attribution for savings that do not have a built-in metric.	7/20	svigrum-metrics	M9	planned M15
 headroom/proxy/savings_tracker.py	Durable proxy savings and display-session tracking.	41/68	svigrum-metrics	M9	replaced: RequestLog
-headroom/proxy/semantic_cache.py	Semantic cache for the Headroom proxy.	6/8	svigrum-proxy	M3	planned M14
-headroom/proxy/semantic_cache_key_policy.py	Pure key policy for proxy semantic response cache.	6/6	svigrum-proxy	M3	planned M14
+headroom/proxy/semantic_cache.py	Semantic cache for the Headroom proxy.	6/8	svigrum-proxy	M3	excluded: only for requests that are not streamed, which the CLI never sends
+headroom/proxy/semantic_cache_key_policy.py	Pure key policy for proxy semantic response cache.	6/6	svigrum-proxy	M3	excluded: only for requests that are not streamed, which the CLI never sends
 headroom/proxy/server.py	Headroom Proxy Server - Production Ready.	93/180	svigrum-proxy	M3	replaced: ProxyServer, Compression, RetrievalLoop
 headroom/proxy/session_affinity.py	Session-affinity headers for hosted providers that route on them.	1/1	svigrum-transforms	M5	excluded: headers for hosted open models
 headroom/proxy/session_engine.py	Session-turn engine — the single cache-management brain for both modes.	2/2	svigrum-transforms	M5	replaced: SentMessages
@@ -251,7 +251,7 @@ headroom/proxy/sse_byte_buffer_policy.py	Pure SSE byte-buffer parsing policy.	3/
 headroom/proxy/ssl_context.py	TLS trust policy for every outbound connection Headroom makes.	19/27	svigrum-proxy	M3	replaced: TlsTrust
 headroom/proxy/stage_timer.py	Stage-timing instrumentation for request handlers.	13/14	svigrum-metrics	M9	replaced: RequestRecord
 headroom/proxy/stream_output_tokens.py	Recover output-token counts from a finished SSE stream.	4/5	svigrum-metrics	M9	replaced: OutputTokens
-headroom/proxy/system_compaction.py	System-prompt compaction for Headroom proxy handlers.	1/6	svigrum-transforms	M5	planned M14
+headroom/proxy/system_compaction.py	System-prompt compaction for Headroom proxy handlers.	1/6	svigrum-transforms	M5	excluded: skips cached prompts, and the CLI has its prompt cached
 headroom/proxy/tcp_keepalive.py	TCP keepalive on the proxy's upstream connections.	4/6	svigrum-proxy	M3	replaced: StallGuard
 headroom/proxy/tenant_key.py	Per-tenant key resolver — Phase F PR-F3.	5/6	-	-	excluded: several proxies that share a store
 headroom/proxy/thinking_tokens.py	Separate thinking tokens from visible output tokens.	5/7	svigrum-metrics	M9	replaced: OutputTokens
@@ -290,7 +290,7 @@ headroom/telemetry/beacon.py	Telemetry state for Headroom.	5/5	-	-	excluded: rep
 headroom/telemetry/collector.py	TelemetryCollector for privacy-preserving statistics collection.	5/23	-	-	excluded: reports usage to Headroom's makers
 headroom/telemetry/models.py	Data models for privacy-preserving telemetry.	4/18	-	-	excluded: reports usage to Headroom's makers
 headroom/telemetry/session.py	Session aggregation for the anonymous telemetry beacon.	5/55	-	-	excluded: reports usage to Headroom's makers
-headroom/telemetry/toin.py	Tool Output Intelligence Network (TOIN) — observation-only contract.	19/40	-	after 1.0	planned M14
+headroom/telemetry/toin.py	Tool Output Intelligence Network (TOIN) — observation-only contract.	19/40	-	after 1.0	excluded: no compressor reads what it learns
 headroom/tokenizer.py	Token counting wrapper for Headroom SDK.	3/7	svigrum-transforms	M5	ported
 headroom/tokenizers/base.py	Base classes for tokenizer implementations.	9/35	svigrum-transforms	M5	ported
 headroom/tokenizers/estimator.py	Estimation-based token counter for fallback scenarios.	6/11	svigrum-transforms	M5	ported
@@ -319,7 +319,7 @@ headroom/transforms/lossless_provider.py	Pluggable provider for information-pres
 headroom/transforms/mixed_content.py	Pure mixed-content parsing helpers for the content router.	9/18	svigrum-transforms	M5	ported
 headroom/transforms/pipeline.py	Transform pipeline orchestration for Headroom SDK.	7/11	svigrum-transforms	M5	ported
 headroom/transforms/read_lifecycle.py	Event-driven Read lifecycle management.	6/15	svigrum-transforms	M6	ported
-headroom/transforms/read_maturation.py	Mechanism B: hold-back Read maturation — compress a Read once it is done.	not traced	svigrum-transforms	M6	planned M14
+headroom/transforms/read_maturation.py	Mechanism B: hold-back Read maturation — compress a Read once it is done.	not traced	svigrum-transforms	M6	ported
 headroom/transforms/recursive_json.py	Structural (recursive) JSON routing for the ContentRouter.	7/9	svigrum-transforms	M7	ported
 headroom/transforms/relevance_split.py	Prompt-conditioned relevance split for KEEP/DROP compression decisions.	4/5	svigrum-transforms	M7	ported
 headroom/transforms/search_compressor.py	Rust-backed search-results compressor.	2/6	svigrum-compressors	M7	ported

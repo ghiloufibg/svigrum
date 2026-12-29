@@ -64,7 +64,8 @@ final class Compression implements AutoCloseable {
             config.file().map(StoreFile::new));
     retrievals = new RetrievalLoop(store);
     compressor =
-        new RequestCompressor(config.mode(), RequestCompressor.Limits.DEFAULT, models, store);
+        new RequestCompressor(
+            config.mode(), config.features(), RequestCompressor.Limits.DEFAULT, models, store);
   }
 
   OriginalStore store() {

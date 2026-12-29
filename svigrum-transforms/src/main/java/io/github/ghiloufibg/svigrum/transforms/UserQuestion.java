@@ -30,6 +30,16 @@ final class UserQuestion {
     return "";
   }
 
+  /** What the last message of the user asks, or an empty text if it only holds tool results. */
+  static String inLastTurn(final List<Json> messages) {
+    for (final Json entry : messages.reversed()) {
+      if (Conversation.isUserMessage(entry)) {
+        return text(((Json.Obj) entry).get("content"));
+      }
+    }
+    return "";
+  }
+
   private static String text(final Json content) {
     return switch (content) {
       case Json.Str(final String text) -> withoutReminders(text);

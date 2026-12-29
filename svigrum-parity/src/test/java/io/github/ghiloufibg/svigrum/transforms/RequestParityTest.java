@@ -42,7 +42,11 @@ class RequestParityTest {
             Optional.empty());
     try (RequestCompressor compressor =
         new RequestCompressor(
-            CompressionMode.CACHE, RequestCompressor.Limits.DEFAULT, Models.NONE, store)) {
+            CompressionMode.CACHE,
+            Features.DEFAULT,
+            RequestCompressor.Limits.DEFAULT,
+            Models.NONE,
+            store)) {
       Json.Obj request = body;
       for (final Json turn : in.list("turns")) {
         final int end = (int) ((Json.Num) turn).asDouble();

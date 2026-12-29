@@ -8,6 +8,7 @@ import io.github.ghiloufibg.svigrum.core.json.JsonWriter;
 import io.github.ghiloufibg.svigrum.metrics.RequestLog;
 import io.github.ghiloufibg.svigrum.metrics.RequestRecord;
 import io.github.ghiloufibg.svigrum.transforms.CompressionMode;
+import io.github.ghiloufibg.svigrum.transforms.Features;
 import io.github.ghiloufibg.svigrum.transforms.Models;
 import io.github.ghiloufibg.svigrum.transforms.RequestCompressor;
 import java.nio.charset.StandardCharsets;
@@ -74,7 +75,11 @@ public final class Tools implements AutoCloseable {
     this.models = models;
     compressor =
         new RequestCompressor(
-            CompressionMode.TOKEN, RequestCompressor.Limits.DEFAULT, models, store);
+            CompressionMode.TOKEN,
+            Features.DEFAULT,
+            RequestCompressor.Limits.DEFAULT,
+            models,
+            store);
     this.proxy = proxy;
     this.log = log;
   }

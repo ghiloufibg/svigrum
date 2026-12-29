@@ -85,6 +85,13 @@ public final class OriginalStore implements RequestCompressor.Originals {
     }
   }
 
+  @Override
+  public synchronized Optional<String> original(final String key) {
+    return Optional.ofNullable(entries.get(key.toLowerCase(Locale.ROOT)))
+        .filter(entry -> !isExpired(entry, clock.instant()))
+        .map(Entry::text);
+  }
+
   private void put(final String key, final String text, final Instant created) {
     remove(key);
     entries.put(key, new Entry(text, created, created));

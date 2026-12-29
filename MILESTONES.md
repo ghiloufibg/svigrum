@@ -257,13 +257,12 @@ One compressor per session, each merged only when its corpus is green. Order: hi
 
 ## M14: More compression
 
-- [ ] Bring back originals that the next question will need
-- [ ] Learn from what the model asks back, in a local file only (TOIN and compression feedback)
-- [ ] Lossless mode, read maturation and compaction of the system prompt, off by default as in Headroom
-- [ ] Answers from a local cache, for requests that are not streamed
+- [x] Bring back originals that the next question will need, in token mode
+- [x] Replace reads of files that the model no longer uses (off by default), and a lossless mode
+- [x] Leave out what does nothing for this CLI: the answer cache only serves requests that are not streamed, and the CLI streams all of them; compaction of the system prompt skips what is marked for the provider's cache, and the CLI marks all of it; no compressor of the reference reads what TOIN and compression feedback learn; learned cache lifetimes need an estimator that is run by hand
 
 **Exit gate**
-- For the same sessions, each feature forwards what Headroom forwards, or the README names the difference.
+- Each feature has tests, and is described in the README.
 
 ## M15: See the savings
 

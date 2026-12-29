@@ -1,4 +1,5 @@
-// Ported from Headroom 0.46.0: headroom/transforms/read_lifecycle.py
+// Ported from Headroom 0.46.0: headroom/transforms/read_lifecycle.py,
+// headroom/transforms/read_maturation.py
 // Copyright 2025 Headroom Contributors. Licensed under the Apache License, Version 2.0.
 package io.github.ghiloufibg.svigrum.transforms;
 
@@ -13,9 +14,12 @@ import java.util.Set;
 import java.util.regex.MatchResult;
 import java.util.regex.Pattern;
 
-/** Replaces what a tool read from a file that was changed later. */
+/** Replaces what a tool read from a file that was changed later, or that is no longer in use. */
 final class StaleReads {
   private static final int MIN_BYTES = 512;
+  private static final int MIN_UNUSED_BYTES = 2048;
+  private static final int QUIET_TURNS = 5;
+  private static final int MAX_TURNS = 25;
   private static final Set<String> READS = Set.of("read", "read_file", "view");
   private static final Set<String> CHANGES = Set.of("edit", "write", "create", "apply_patch");
   private static final Pattern PATCHED_FILE =
@@ -34,27 +38,54 @@ final class StaleReads {
   private final Map<String, Read> reads = new HashMap<>();
   private final List<Change> changes = new ArrayList<>();
   private final Map<String, String> originals = new HashMap<>();
+  private final Map<String, Integer> lastUse = new HashMap<>();
+  private final List<Integer> turns = new ArrayList<>();
   private final boolean withMarkers;
-  private int count;
+  private final boolean withUnused;
+  private int stale;
+  private int unused;
 
-  private StaleReads(final boolean withMarkers) {
+  private StaleReads(final boolean withMarkers, final boolean withUnused) {
     this.withMarkers = withMarkers;
+    this.withUnused = withMarkers && withUnused;
   }
 
-  /** Replaces the reads from {@code start} on. Those before it were already sent. */
-  static Rewritten replace(final List<Json> messages, final int start, final boolean withMarkers) {
-    final StaleReads run = new StaleReads(withMarkers);
+  /**
+   * Replaces the reads from {@code start} on. Those before it were already sent.
+   *
+   * @param withUnused whether to replace reads of files that the model has not used for a while
+   */
+  static Rewritten replace(
+      final List<Json> messages,
+      final int start,
+      final boolean withMarkers,
+      final boolean withUnused) {
+    final StaleReads run = new StaleReads(withMarkers, withUnused);
+    int turn = 0;
     for (int i = 0; i < messages.size(); i++) {
+      if (Conversation.isFromModel(messages.get(i))
+          && (i == 0 || !Conversation.isFromModel(messages.get(i - 1)))) {
+        turn++;
+      }
+      run.turns.add(turn);
       run.collect(messages.get(i), i);
     }
     final List<Json> rewritten = new ArrayList<>(messages);
-    for (int i = start; i < messages.size() && !run.changes.isEmpty(); i++) {
+    for (int i = start; i < messages.size() && run.mayReplace(); i++) {
       rewritten.set(i, run.replaceIn(messages.get(i)));
     }
-    return new Rewritten(
-        List.copyOf(rewritten),
-        Map.copyOf(run.originals),
-        run.count == 0 ? Map.of() : Map.of("stale_read", run.count));
+    final Map<String, Integer> steps = new HashMap<>();
+    if (run.stale > 0) {
+      steps.put("stale_read", run.stale);
+    }
+    if (run.unused > 0) {
+      steps.put("unused_read", run.unused);
+    }
+    return new Rewritten(List.copyOf(rewritten), Map.copyOf(run.originals), Map.copyOf(steps));
+  }
+
+  private boolean mayReplace() {
+    return !changes.isEmpty() || withUnused;
   }
 
   private void collect(final Json entry, final int index) {
@@ -111,6 +142,9 @@ final class StaleReads {
     if (path == null || path.isEmpty()) {
       return;
     }
+    if (READS.contains(tool) || CHANGES.contains(tool)) {
+      lastUse.put(path, turns.get(index));
+    }
     if (READS.contains(tool)) {
       reads.put(id, new Read(index, path));
     } else if (CHANGES.contains(tool)) {
@@ -143,26 +177,44 @@ final class StaleReads {
   private Json replaceIn(final Json.Obj holder, final String id, final String name) {
     final Read read = id == null ? null : reads.get(id);
     final String text = holder.text(name);
-    if (read == null
-        || text == null
-        || text.getBytes(StandardCharsets.UTF_8).length < MIN_BYTES
-        || changes.stream().noneMatch(change -> change.isLaterChangeOf(read))) {
+    if (read == null || text == null) {
       return holder;
     }
-    count++;
+    final int size = text.getBytes(StandardCharsets.UTF_8).length;
+    if (size >= MIN_BYTES && changes.stream().anyMatch(change -> change.isLaterChangeOf(read))) {
+      stale++;
+      return holder.with(
+          name,
+          marker(
+              text,
+              "Read content stale: "
+                  + read.path()
+                  + " was modified after this read — re-read the file for current content."));
+    }
+    if (withUnused && size >= MIN_UNUSED_BYTES && !Markers.maybePresent(text) && isUnused(read)) {
+      unused++;
+      return holder.with(
+          name,
+          marker(
+              text,
+              "Read of " + read.path() + " compressed after use — re-read the file if needed."));
+    }
+    return holder;
+  }
+
+  private boolean isUnused(final Read read) {
+    final int now = turns.getLast();
+    return now - lastUse.get(read.path()) >= QUIET_TURNS
+        || now - turns.get(read.message()) >= MAX_TURNS;
+  }
+
+  private Json marker(final String text, final String note) {
     String retrieve = "";
     if (withMarkers) {
       final String key = OriginalKey.of(text);
       originals.put(key, text);
       retrieve = " Retrieve original: hash=" + key;
     }
-    return holder.with(
-        name,
-        Json.of(
-            "[Read content stale: "
-                + read.path()
-                + " was modified after this read — re-read the file for current content."
-                + retrieve
-                + "]"));
+    return Json.of("[" + note + retrieve + "]");
   }
 }
