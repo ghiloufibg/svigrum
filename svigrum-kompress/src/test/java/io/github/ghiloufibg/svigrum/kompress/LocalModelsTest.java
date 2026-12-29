@@ -10,6 +10,7 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.CountDownLatch;
@@ -142,13 +143,15 @@ class LocalModelsTest {
 
   @Test
   void kompress_is_only_loaded_if_switched_on_and_for_long_texts() throws Exception {
-    assertThat(downloads(Map.of(), "a word ".repeat(50))).isZero();
-    assertThat(downloads(Map.of("SVIGRUM_KOMPRESS", "0"), "a word ".repeat(50))).isZero();
-    assertThat(downloads(Map.of("SVIGRUM_KOMPRESS", "1"), "a few words")).isZero();
-    assertThat(downloads(Map.of("SVIGRUM_KOMPRESS", "1"), "a word ".repeat(50))).isPositive();
+    assertThat(downloads(Map.of(), "a word ".repeat(50), false)).isZero();
+    assertThat(downloads(Map.of("SVIGRUM_KOMPRESS", "0"), "a word ".repeat(50), false)).isZero();
+    assertThat(downloads(Map.of("SVIGRUM_KOMPRESS", "1"), "a few words", false)).isZero();
+    assertThat(downloads(Map.of("SVIGRUM_KOMPRESS", "1"), "a word ".repeat(50), true)).isPositive();
   }
 
-  private int downloads(final Map<String, String> switches, final String text) throws Exception {
+  private int downloads(
+      final Map<String, String> switches, final String text, final boolean expectsLoading)
+      throws Exception {
     final AtomicInteger attempts = new AtomicInteger();
     final Map<String, String> settings = new HashMap<>(switches);
     settings.put("SVIGRUM_HOME", folder.toString());
@@ -161,7 +164,13 @@ class LocalModelsTest {
               throw new SvigrumCompressionException("no network");
             })) {
       assertThat(models.prose().compress(text, "", "")).isEmpty();
-      Thread.sleep(200);
+      // Loading starts in the background: wait for it when it is expected, and long enough to
+      // have seen it when it is not.
+      final long deadline = System.nanoTime() + Duration.ofSeconds(10).toNanos();
+      while (expectsLoading && attempts.get() == 0 && System.nanoTime() < deadline) {
+        Thread.sleep(20);
+      }
+      Thread.sleep(expectsLoading ? 0 : 300);
     }
     return attempts.get();
   }
