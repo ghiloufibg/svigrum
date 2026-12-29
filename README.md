@@ -8,7 +8,7 @@ Where Svigrúm leaves something out, it keeps the original for 30 minutes and gi
 
 ## Install
 
-Download the executable for your system from the [releases](https://github.com/ghiloufibg/svigrum/releases), check it against `SHA256SUMS`, make it executable, and put it on your `PATH` as `svigrum`. There is none yet: until then, see "Build". [Copilot CLI](https://github.com/github/copilot-cli) must be installed.
+Download the executable for your system from the [releases](https://github.com/ghiloufibg/svigrum/releases), check it against `SHA256SUMS` (or with `gh attestation verify <file> --repo ghiloufibg/svigrum`, which proves that this repository's release workflow built it), make it executable, and put it on your `PATH` as `svigrum`. There is none yet: until then, see "Build". [Copilot CLI](https://github.com/github/copilot-cli) must be installed.
 
 | File | System |
 |---|---|

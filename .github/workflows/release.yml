@@ -18,6 +18,9 @@ jobs:
     permissions:
       contents: write
       packages: write
+      # Sign the provenance of the executables.
+      id-token: write
+      attestations: write
     env:
       IMAGE: ghcr.io/${{ github.repository }}
       VERSION: ${{ github.ref_name }}
@@ -33,6 +36,10 @@ jobs:
           cp files/svigrum-linux-x64 svigrum
           chmod +x svigrum
           test "$(./svigrum --version | cut --delimiter=' ' --fields=2)" = "${VERSION#v}"
+      - name: Sign where the executables come from
+        uses: actions/attest-build-provenance@v4
+        with:
+          subject-path: files/svigrum-*
       - name: Lay out the executables for each platform of the image
         run: |
           mkdir -p linux/amd64 linux/arm64
@@ -46,7 +53,7 @@ jobs:
           password: ${{ github.token }}
       - name: Publish the image for both platforms
         run: |
-          docker buildx build --platform linux/amd64,linux/arm64 --push \
+          docker buildx build --platform linux/amd64,linux/arm64 --push --sbom=true --provenance=mode=max \
             --tag "$IMAGE:${VERSION#v}" \
             --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
             --label "org.opencontainers.image.version=${VERSION#v}" .
