@@ -212,7 +212,7 @@ One compressor per session, each merged only when its corpus is green. Order: hi
 - [ ] Every inventory row is ported with a parity test, or excluded with approval. **(owner)** Every row has a status; those marked `excluded?` wait for approval
 - [x] All performance targets measured on native executables, including memory under 150 MB, and published. Latency and memory are at the edge of their targets, see the README
 - [x] Security review: loopback, token storage, logs, TLS, downloads
-- [ ] Distroless non-root container image
+- [x] Distroless non-root container image
 - [x] README: setup, settings mapping, intended differences, exclusions, licences
 - [ ] Release workflow: three executables, checksums, image digest. Written, and drafts a release when a tag such as `v1.0.0` is pushed; it has not run yet
 
