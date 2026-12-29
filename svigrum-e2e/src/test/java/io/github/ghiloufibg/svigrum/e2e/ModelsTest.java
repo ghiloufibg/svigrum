@@ -118,4 +118,43 @@ class ModelsTest {
     }
     assertThat(log).content().doesNotContain("failed");
   }
+
+  @Test
+  void memories_are_found_by_their_meaning() throws Exception {
+    final Path log = folder.resolve("log.txt");
+    final String fact = "The project stores its data in PostgreSQL";
+    try (FakeProvider provider = FakeProvider.start()) {
+      final Map<String, String> settings = settings(provider);
+      settings.remove("SVIGRUM_STATELESS");
+      settings.put("SVIGRUM_MEMORY", "1");
+      settings.put("SVIGRUM_MEMORY_PROJECT_ROOT", folder.toString());
+      try (RunningProxy proxy =
+          RunningProxy.start(settings, ProcessBuilder.Redirect.to(log.toFile()))) {
+        provider.rule(
+            request ->
+                request.json().list("messages").size() > 2
+                    ? Reply.text("Done")
+                    : Reply.call("m1", "memory_save", "{\"content\":\"" + fact + "\"}"));
+        assertThat(ask(proxy, "Remember that")).isEqualTo("Done");
+        final Instant end = Instant.now().plus(LOADING_TIME);
+        while (!Files.readString(log).contains("Finding memories by meaning is ready")) {
+          assertThat(Instant.now()).isBefore(end);
+          Thread.sleep(50);
+        }
+        provider.rule(request -> Reply.text("Done"));
+        ask(proxy, "Which database do we use?");
+        assertThat(new String(provider.requests().getLast().body(), StandardCharsets.UTF_8))
+            .contains(fact);
+        ask(proxy, "Write a poem about the sea");
+        assertThat(new String(provider.requests().getLast().body(), StandardCharsets.UTF_8))
+            .doesNotContain(fact);
+      }
+    }
+  }
+
+  private static String ask(final RunningProxy proxy, final String question) {
+    return new FakeAgent(
+            proxy.url(), WireFormat.CHAT, true, Map.of(), Map.of("bash", ignored -> ""))
+        .run(question);
+  }
 }

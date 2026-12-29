@@ -1,13 +1,15 @@
 package io.github.ghiloufibg.svigrum.proxy;
 
 import io.github.ghiloufibg.svigrum.ccr.OriginalStore;
-import io.github.ghiloufibg.svigrum.ccr.RetrievalLoop;
+import io.github.ghiloufibg.svigrum.ccr.OwnTools;
 import io.github.ghiloufibg.svigrum.ccr.RetrievalTool;
 import io.github.ghiloufibg.svigrum.ccr.StoreFile;
+import io.github.ghiloufibg.svigrum.ccr.ToolLoop;
 import io.github.ghiloufibg.svigrum.core.ApiFormat;
 import io.github.ghiloufibg.svigrum.core.json.Json;
 import io.github.ghiloufibg.svigrum.core.json.JsonDocument;
 import io.github.ghiloufibg.svigrum.core.json.JsonReader;
+import io.github.ghiloufibg.svigrum.memory.Memories;
 import io.github.ghiloufibg.svigrum.metrics.Conversation;
 import io.github.ghiloufibg.svigrum.metrics.RequestRecord;
 import io.github.ghiloufibg.svigrum.policy.AuthMode;
@@ -30,19 +32,16 @@ final class Compression implements AutoCloseable {
   /**
    * A request as it will be sent.
    *
-   * @param canRetrieve whether the answer may hold calls of the retrieval tool
+   * @param tools the tools that were added, whose calls the answer may hold
    * @param figures what to record about the request
    */
   record Prepared(
-      ApiFormat format,
-      Json.Obj request,
-      byte[] body,
-      boolean canRetrieve,
-      RequestRecord figures) {}
+      ApiFormat format, Json.Obj request, byte[] body, OwnTools tools, RequestRecord figures) {}
 
   private final CompressionConfig config;
   private final OriginalStore store;
-  private final RetrievalLoop retrievals;
+  private final ToolLoop toolLoop;
+  private final Optional<Memories> memories;
   private final RequestCompressor compressor;
   private final Steerer steerer;
   private final Models models;
@@ -52,7 +51,9 @@ final class Compression implements AutoCloseable {
       final CompressionConfig config,
       final Models models,
       final Steerer steerer,
+      final Optional<Memories> memories,
       final ProxyStats stats) {
+    this.memories = memories;
     this.models = models;
     this.steerer = steerer;
     this.config = config;
@@ -63,7 +64,7 @@ final class Compression implements AutoCloseable {
             OriginalStore.DEFAULT_ENTRIES,
             Clock.systemUTC(),
             config.file().map(StoreFile::new));
-    retrievals = new RetrievalLoop(store);
+    toolLoop = new ToolLoop(store);
     compressor =
         new RequestCompressor(
             config.mode(), config.features(), RequestCompressor.Limits.DEFAULT, models, store);
@@ -73,14 +74,15 @@ final class Compression implements AutoCloseable {
     return store;
   }
 
-  RetrievalLoop retrievals() {
-    return retrievals;
+  ToolLoop toolLoop() {
+    return toolLoop;
   }
 
   @Override
   public void close() {
     compressor.close();
     models.close();
+    memories.ifPresent(Memories::close);
   }
 
   /** Returns nothing if the request has to be sent as it is. */
@@ -92,7 +94,10 @@ final class Compression implements AutoCloseable {
     final long start = System.nanoTime();
     try {
       final JsonDocument document = JsonReader.readWithSource(body);
-      final Json.Obj request = document.root();
+      final Json.Obj received = document.root();
+      final Optional<Memories.Prepared> remembered =
+          memories.flatMap(all -> all.prepare(format, received));
+      final Json.Obj request = remembered.map(Memories.Prepared::request).orElse(received);
       if (CompressionPolicy.forMode(mode).cacheAlignerEnabled()) {
         warnAboutPrompt(format, request);
       }
@@ -101,13 +106,13 @@ final class Compression implements AutoCloseable {
               ? Optional.of(RetrievalTool.definition(format))
               : Optional.empty();
       final RequestCompressor.Result result =
-          compressor.compress(format, request, tool, retrievals::additions);
+          compressor.compress(format, request, tool, toolLoop::additions);
       stats.compression(result.tokens(), result.saved(), result.steps());
-      final String conversation = Conversation.key(request);
+      final String conversation = Conversation.key(received);
       final Optional<Steerer.Steered> steered =
           steerer.steer(format, result.request(), conversation, result.tokens());
       final Json.Obj outgoing = steered.map(Steerer.Steered::request).orElse(result.request());
-      final byte[] sent = outgoing.equals(request) ? body : document.write(outgoing);
+      final byte[] sent = outgoing.equals(received) ? body : document.write(outgoing);
       final RequestRecord figures =
           new RequestRecord(
               Instant.now(),
@@ -123,8 +128,15 @@ final class Compression implements AutoCloseable {
               Optional.empty(),
               steered.map(
                   answer -> new RequestRecord.Answer(answer.isHeldOut(), answer.group(), 0)));
+      final OwnTools tools =
+          remembered.map(added -> new OwnTools(added.tools())).orElse(OwnTools.NONE);
       return Optional.of(
-          new Prepared(format, outgoing, sent, tool.isPresent() && result.hasRetrieval(), figures));
+          new Prepared(
+              format,
+              outgoing,
+              sent,
+              tool.isPresent() && result.hasRetrieval() ? tools.and(toolLoop.retrieval()) : tools,
+              figures));
     } catch (final RuntimeException e) {
       // The message may quote the request.
       LOG.log(

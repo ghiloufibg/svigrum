@@ -6,7 +6,6 @@ import io.github.ghiloufibg.svigrum.core.ApiFormat;
 import io.github.ghiloufibg.svigrum.core.SvigrumWireFormatException;
 import io.github.ghiloufibg.svigrum.core.json.Json;
 import io.github.ghiloufibg.svigrum.core.json.JsonReader;
-import java.util.List;
 import java.util.regex.Pattern;
 
 /** The tool that gives a model the original of a shortened text. */
@@ -37,28 +36,7 @@ public final class RetrievalTool {
   }
 
   public static Json.Obj definition(final ApiFormat format) {
-    final Json name = Json.of(NAME);
-    final Json description = Json.of(DESCRIPTION);
-    return switch (format) {
-      case CHAT ->
-          Json.object(
-              "type",
-              Json.of("function"),
-              "function",
-              Json.object("name", name, "description", description, "parameters", parameters()));
-      case RESPONSES ->
-          Json.object(
-              "type",
-              Json.of("function"),
-              "name",
-              name,
-              "description",
-              description,
-              "parameters",
-              parameters());
-      case ANTHROPIC ->
-          Json.object("name", name, "description", description, "input_schema", parameters());
-    };
+    return format.tool(NAME, DESCRIPTION, parameters());
   }
 
   /** Whether the model can be given the tool: it must have tools, but not this one already. */
@@ -77,15 +55,6 @@ public final class RetrievalTool {
             ? function.text("name")
             : tool.text("name");
     return name != null && name.endsWith(NAME);
-  }
-
-  /** A provider may repeat the tools of the request, but the agent did not send this one. */
-  static Json.Obj withoutTool(final Json.Obj response) {
-    final List<Json> tools = response.list("tools");
-    return tools.stream().anyMatch(RetrievalTool::isRetrieval)
-        ? response.with(
-            "tools", new Json.Arr(tools.stream().filter(tool -> !isRetrieval(tool)).toList()))
-        : response;
   }
 
   /**

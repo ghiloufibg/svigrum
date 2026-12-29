@@ -28,11 +28,17 @@ final class UpstreamOptions {
   @Option(names = "--no-optimize", description = "Forward requests without compressing them.")
   private boolean isDisabled;
 
+  @Option(
+      names = "--memory",
+      description = "Let the model keep knowledge about this project between sessions.")
+  private boolean hasMemory;
+
   ProxyConfig apply(final Settings settings) {
     ProxyConfig config = ProxyConfig.from(settings);
     config = port == null ? config : config.withPort(port);
     config = openAiUrl == null ? config : config.withOpenAiUrl(openAiUrl);
     config = anthropicUrl == null ? config : config.withAnthropicUrl(anthropicUrl);
+    config = hasMemory ? config.withMemory(true) : config;
     if (mode != null) {
       config = config.withCompression(config.compression().withMode(CompressionMode.of(mode)));
     }

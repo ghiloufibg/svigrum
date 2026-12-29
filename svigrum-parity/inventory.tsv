@@ -1,7 +1,7 @@
 source	purpose	reached	module	milestone	status
 crates/headroom-core/src/auth_mode.rs	Auth-mode classifier — Phase F PR-F1.	rust	svigrum-policy	M3-M5	ported
 crates/headroom-core/src/cache_control.rs	Customer `cache_control` marker walker for Anthropic `/v1/messages` request bodies.	rust	svigrum-transforms	M5	replaced: RequestCompressor never changes a sent message, whatever its cache marks
-crates/headroom-core/src/ccr/backends/in_memory.rs	In-memory CCR backend.	rust	-	-	planned M16
+crates/headroom-core/src/ccr/backends/in_memory.rs	In-memory CCR backend.	rust	-	-	replaced: OriginalStore
 crates/headroom-core/src/ccr/backends/mod.rs	Pluggable CCR backends — in-memory (test default), SQLite (prod default), Redis (multi-worker opt-in).	rust	svigrum-ccr	M6	replaced: OriginalStore
 crates/headroom-core/src/ccr/backends/redis.rs	Redis-backed CCR store.	rust	-	-	excluded: several proxies that share a store
 crates/headroom-core/src/ccr/backends/sqlite.rs	SQLite-backed CCR store.	rust	svigrum-ccr	M6	replaced: StoreFile, without a native driver
@@ -119,7 +119,7 @@ headroom/cli/extensions.py	Third-party CLI subcommand extension point.	1/1	-	-	e
 headroom/cli/learn.py	CLI commands for Headroom Learn — offline failure learning.	not traced	-	-	excluded: reads the sessions of five other agents, not of Copilot CLI
 headroom/cli/main.py	Main CLI entry point for Headroom.	5/5	svigrum-cli	M3	replaced: Main
 headroom/cli/mcp.py	MCP (Model Context Protocol) CLI commands for Claude Code integration.	not traced	svigrum-mcp	M9	replaced: McpConfig
-headroom/cli/memory.py	Memory management CLI commands.	1/25	-	-	planned M16
+headroom/cli/memory.py	Memory management CLI commands.	1/25	-	-	ported, without editing, pruning and importing
 headroom/cli/output_savings.py	CLI: show counterfactual output-token reduction.	not traced	svigrum-cli	M9	replaced: OutputSavingsCommand
 headroom/cli/perf.py	Performance analysis CLI command.	not traced	svigrum-cli	M9	replaced: PerfCommand
 headroom/cli/port_discovery.py	Resolve which local port the Headroom proxy is (or should be) on.	1/25	svigrum-cli	M3	replaced: WrapCommand starts a proxy of its own on a free port
@@ -138,7 +138,7 @@ headroom/image/image_types.py	Lightweight image-routing types shared across the 
 headroom/license_env.py	One licence variable, and an explicit switch for usage reporting.	3/3	-	-	excluded: licences of Headroom's paid service
 headroom/log_safety.py	Payload-safe building blocks for log lines.	10/23	svigrum-compressors	M5, M7	replaced: bodies are never logged
 headroom/memory/qdrant_env.py	Resolve Qdrant connection settings from environment variables.	6/11	-	-	excluded: an external database
-headroom/memory/storage_router.py	Per-project memory storage routing.	8/16	-	-	planned M16
+headroom/memory/storage_router.py	Per-project memory storage routing.	8/16	-	-	ported: Project
 headroom/models/ml_models.py	Centralized registry for ML model instances.	4/22	svigrum-kompress	M8	replaced: LocalModels
 headroom/observability/metrics.py	OpenTelemetry-backed operational metrics for Headroom.	15/32	svigrum-metrics	M9	excluded: sends metrics to other systems
 headroom/observability/tracing.py	OTEL tracing helpers for Headroom and Langfuse.	7/14	-	-	excluded: sends traces to other systems
@@ -192,11 +192,11 @@ headroom/proxy/forwarded_headers.py	Trusted-gateway gate for ``X-Forwarded-*`` h
 headroom/proxy/forwarded_policy.py	Pure policy for trusted forwarded headers.	4/8	svigrum-proxy	M3	replaced: ForwardedHeaders, which trusts and adds no X-Forwarded headers
 headroom/proxy/gateway_extension.py	The gateway turn contract as a compress-turn extension.	3/18	-	-	excluded: loads Python plugins
 headroom/proxy/gateway_turn.py	Gateway turn contract — one model turn split across two HTTP calls.	3/73	-	-	excluded: loads Python plugins
-headroom/proxy/handlers/anthropic.py	Anthropic handler mixin for HeadroomProxy.	33/64	svigrum-proxy	M3	replaced: ProxyServer, Compression, RetrievalLoop
-headroom/proxy/handlers/openai.py	OpenAI handler mixin for HeadroomProxy.	67/173	svigrum-proxy	M3	replaced: ProxyServer, Compression, RetrievalLoop
-headroom/proxy/handlers/streaming.py	Streaming handler mixin for HeadroomProxy.	23/37	svigrum-proxy	M3	replaced: ProxyServer, Compression, RetrievalLoop
+headroom/proxy/handlers/anthropic.py	Anthropic handler mixin for HeadroomProxy.	33/64	svigrum-proxy	M3	replaced: ProxyServer, Compression, ToolLoop
+headroom/proxy/handlers/openai.py	OpenAI handler mixin for HeadroomProxy.	67/173	svigrum-proxy	M3	replaced: ProxyServer, Compression, ToolLoop
+headroom/proxy/handlers/streaming.py	Streaming handler mixin for HeadroomProxy.	23/37	svigrum-proxy	M3	replaced: ProxyServer, Compression, ToolLoop
 headroom/proxy/hard_watchdog.py	Last-resort liveness watchdog that survives a held GIL.	4/4	-	-	excluded: upkeep of the Python runtime
-headroom/proxy/helpers.py	Top-level helper functions and constants for the Headroom proxy.	71/132	svigrum-proxy	M3	replaced: ProxyServer, Compression, RetrievalLoop
+headroom/proxy/helpers.py	Top-level helper functions and constants for the Headroom proxy.	71/132	svigrum-proxy	M3	replaced: ProxyServer, Compression, ToolLoop
 headroom/proxy/identity.py	Memory partition identity resolution (WEB-02).	3/7	svigrum-proxy	M3	excluded: for proxies shared by several people
 headroom/proxy/image_compression_decision.py	``ImageCompressionDecision``: canonical "should this request have images compressed?" gate.	2/2	-	-	excluded: only works with Headroom's optional image extra, not in the reference image
 headroom/proxy/image_compression_policy.py	Pure image-compression decision policy helpers.	3/3	-	-	excluded: only works with Headroom's optional image extra, not in the reference image
@@ -204,10 +204,10 @@ headroom/proxy/internal_header_policy.py	Policy for stripping proxy-internal req
 headroom/proxy/loggable_headers.py	Allow-list of headers that may reach a log line or a debug file.	1/1	svigrum-proxy	M3	replaced: no header is ever logged
 headroom/proxy/loopback_guard.py	Loopback-only access guard for /debug/* endpoints.	2/12	svigrum-proxy	M3	replaced: AccessGate, BrowserGuard
 headroom/proxy/malloc_trim.py	Return freed-but-retained allocator pages to the OS on long-lived proxies.	2/3	-	-	excluded: upkeep of the Python runtime
-headroom/proxy/memory_decision.py	``MemoryDecision``: canonical "should we inject memory context?" gate.	2/2	-	-	planned M16
-headroom/proxy/memory_decision_policy.py	Pure memory-injection decision policy helpers.	2/2	-	-	planned M16
-headroom/proxy/memory_injection_mode_policy.py	Memory-injection mode resolution policy.	1/1	-	-	planned M16
-headroom/proxy/memory_tool_stream.py	Hide proxy-handled memory tool calls from an Anthropic SSE stream.	8/12	-	-	planned M16
+headroom/proxy/memory_decision.py	``MemoryDecision``: canonical "should we inject memory context?" gate.	2/2	-	-	ported: Memories
+headroom/proxy/memory_decision_policy.py	Pure memory-injection decision policy helpers.	2/2	-	-	ported: Memories
+headroom/proxy/memory_injection_mode_policy.py	Memory-injection mode resolution policy.	1/1	-	-	replaced: --memory is either on or off
+headroom/proxy/memory_tool_stream.py	Hide proxy-handled memory tool calls from an Anthropic SSE stream.	8/12	-	-	replaced: ToolLoop, for all three wire formats
 headroom/proxy/model_router.py	Cost-aware model routing (issue #1706).	2/13	-	-	excluded: sends requests to another model
 headroom/proxy/models.py	Data models for the Headroom proxy.	4/5	svigrum-proxy	M3	replaced: ProxyConfig
 headroom/proxy/modes.py	Proxy run mode helpers.	3/4	svigrum-transforms	M5	ported
@@ -244,7 +244,7 @@ headroom/proxy/savings_attribution.py	Bounded attribution for savings that do no
 headroom/proxy/savings_tracker.py	Durable proxy savings and display-session tracking.	41/68	svigrum-metrics	M9	replaced: RequestLog
 headroom/proxy/semantic_cache.py	Semantic cache for the Headroom proxy.	6/8	svigrum-proxy	M3	excluded: only for requests that are not streamed, which the CLI never sends
 headroom/proxy/semantic_cache_key_policy.py	Pure key policy for proxy semantic response cache.	6/6	svigrum-proxy	M3	excluded: only for requests that are not streamed, which the CLI never sends
-headroom/proxy/server.py	Headroom Proxy Server - Production Ready.	93/180	svigrum-proxy	M3	replaced: ProxyServer, Compression, RetrievalLoop
+headroom/proxy/server.py	Headroom Proxy Server - Production Ready.	93/180	svigrum-proxy	M3	replaced: ProxyServer, Compression, ToolLoop
 headroom/proxy/session_affinity.py	Session-affinity headers for hosted providers that route on them.	1/1	svigrum-transforms	M5	excluded: headers for hosted open models
 headroom/proxy/session_engine.py	Session-turn engine — the single cache-management brain for both modes.	2/2	svigrum-transforms	M5	replaced: SentMessages
 headroom/proxy/sse_byte_buffer_policy.py	Pure SSE byte-buffer parsing policy.	3/3	svigrum-proxy	M3	replaced: SseReader

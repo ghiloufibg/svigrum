@@ -346,6 +346,29 @@ def words(rng):
     }
 
 
+_embedder = None
+
+
+def sentences(rng):
+    """How the model that finds memories reads a text, and what it makes of it."""
+    global _embedder
+    from headroom.memory.adapters.embedders import OnnxLocalEmbedder
+
+    if _embedder is None:
+        _embedder = OnnxLocalEmbedder()
+        _embedder._load_model()
+    signs = ["é", "e\u0301", "漢字", "ﬁ", "İ", "ß", "Å", "don't", "x_y", "12.5", "٣٤", "½", "🎉", "\u200b", "\u0085", "\x07", "\ufffd", "“q”", "$1", "x" * 101, "y" * 100, "\ufeff", "…", "ひらがな", "각"]
+    text = rng.choice([corpus_texts.english, corpus_texts.text])(rng)[: rng.choice([20, 200, 5000])]
+    words = text.split(" ")
+    for _ in range(rng.choice([0, 3, 30])):
+        words[rng.randrange(len(words))] = "".join(rng.choices(signs, k=rng.randint(1, 3)))
+    text = " ".join(words).strip() or "x"
+    encoded = _embedder._tokenizer.encode(text)
+    tokens = [token for token, used in zip(encoded.ids, encoded.attention_mask) if used]
+    vector = _embedder._embed_single(text)
+    return {"text": text}, {"tokens": tokens, "vector": [round(float(x), 5) for x in vector]}
+
+
 def kompress(rng):
     """Routing with the model that shortens prose."""
     text = rng.choice([corpus_texts.english, corpus_texts.english, corpus_texts.text])(rng)
@@ -531,6 +554,7 @@ GENERATORS = {
     "passages": passages,
     "route": route,
     "search": search,
+    "sentences": sentences,
     "steering": steering,
     "table": table,
     "text": text,

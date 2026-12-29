@@ -21,12 +21,13 @@ final class ItemStream extends StreamFilter {
 
   /**
    * The end of a reasoning item. The provider refuses a history in which such an item is not
-   * followed by what it led to, so the agent must not keep the reasoning before a retrieval.
+   * followed by what it led to, so the agent must not keep the reasoning before a call that it
+   * never sees.
    */
   private SseEvent reasoning;
 
-  ItemStream(final OutputStream out) {
-    super(out);
+  ItemStream(final OutputStream out, final OwnTools tools) {
+    super(out, tools);
   }
 
   @Override
@@ -40,7 +41,7 @@ final class ItemStream extends StreamFilter {
       }
       case "response.output_item.added" -> {
         final Json.Obj item = item(data);
-        if (!isRetrieval(item)) {
+        if (!tools.has(item)) {
           sendReasoning();
           places.put(index(data, "output_index"), nextPlace++);
           sendAtPlace(event);
@@ -50,7 +51,7 @@ final class ItemStream extends StreamFilter {
         final int index = index(data, "output_index");
         final Json.Obj item = item(data);
         items.put(index, item);
-        if (isRetrieval(item)) {
+        if (tools.has(item)) {
           return;
         }
         if (!places.containsKey(index)) {
@@ -65,7 +66,7 @@ final class ItemStream extends StreamFilter {
         }
       }
       case "response.completed", "response.incomplete", "response.failed" -> {
-        isHeld = event.type().equals("response.completed") && turn(data).isOnlyRetrieval();
+        isHeld = event.type().equals("response.completed") && turn(data).isOnlyForProxy();
         if (!isHeld) {
           sendReasoning();
           sendEnd(event);
@@ -101,8 +102,7 @@ final class ItemStream extends StreamFilter {
   }
 
   private void sendEnd(final SseEvent event) throws IOException {
-    final boolean hasChanged =
-        isContinued || items.values().stream().anyMatch(StreamFilter::isRetrieval);
+    final boolean hasChanged = isContinued || items.values().stream().anyMatch(tools::has);
     final Json.Obj data = event.data();
     send(
         event,
@@ -114,7 +114,7 @@ final class ItemStream extends StreamFilter {
   private void send(final SseEvent event, final Json.Obj original) throws IOException {
     final Json.Obj data =
         original != null && original.get("response") instanceof final Json.Obj response
-            ? original.with("response", RetrievalTool.withoutTool(response))
+            ? original.with("response", tools.hiddenIn(response))
             : original;
     if (data == null) {
       forward(event);
@@ -135,7 +135,7 @@ final class ItemStream extends StreamFilter {
 
   @Override
   Turn turn() {
-    return CompleteAnswers.itemTurn(List.copyOf(items.values()));
+    return CompleteAnswers.itemTurn(List.copyOf(items.values()), tools);
   }
 
   /** Some providers only list the items at the end. */
@@ -145,7 +145,7 @@ final class ItemStream extends StreamFilter {
       for (int i = 0; i < output.size(); i++) {
         if (output.get(i) instanceof final Json.Obj item) {
           items.put(i, item);
-          if (!isRetrieval(item)) {
+          if (!tools.has(item)) {
             forwarded.add(item);
           }
         }

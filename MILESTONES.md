@@ -276,8 +276,8 @@ One compressor per session, each merged only when its corpus is green. Order: hi
 
 ## M16: Memory
 
-- [ ] `wrap copilot --memory`: store, search, and add what is relevant to requests, all on this machine
-- [ ] A command to list, export and delete what is stored
+- [x] `wrap copilot --memory`: store, search, and add what is relevant to requests, all on this machine
+- [x] A command to list, export and delete what is stored
 
 **Exit gate**
 - A fact from one session of the real CLI is used in the next, and can be deleted.

@@ -143,6 +143,59 @@ class RealCliSmokeTest {
             JsonWriter.COMPACT.write(Json.object("content", Json.of(log))));
   }
 
+  /** Without the model that compares meanings, common words decide. */
+  @ParameterizedTest
+  @CsvSource({
+    "anthropic, , claude-sonnet-4-5",
+    "openai, completions, gpt-4o",
+    "openai, responses, gpt-5"
+  })
+  void what_one_session_saves_is_known_in_the_next(
+      final String provider, final String wireApi, final String model) throws Exception {
+    final Map<String, String> memory = Map.of("SVIGRUM_MEMORY", "1", "SVIGRUM_OFFLINE", "1");
+    final String fact = "Every file that you create needs a licence line";
+    try (FakeProvider upstream = FakeProvider.start()) {
+      upstream.rule(
+          request ->
+              new String(request.body()).contains("\\\"saved\\\"")
+                  ? Reply.text("All done")
+                  : Reply.call("m1", "memory_save", "{\"content\":\"" + fact + "\"}"));
+      final String output = finish(start(upstream.url(), provider, wireApi, model, memory));
+      assertThat(output).contains("All done").doesNotContain("memory_save");
+
+      upstream.rule(request -> Reply.text("All done"));
+      assertThat(finish(start(upstream.url(), provider, wireApi, model, memory)))
+          .contains("All done");
+      assertThat(new String(upstream.requests().getLast().body())).contains("] " + fact);
+
+      final String id = memoryCommand("list").replaceAll("(?s).*\\n  (\\w+)  .*", "$1");
+      assertThat(memoryCommand("export")).contains(fact);
+      assertThat(memoryCommand("delete", id)).contains(id + " deleted");
+      assertThat(memoryCommand("list")).contains("Nothing is saved");
+      finish(start(upstream.url(), provider, wireApi, model, memory));
+      assertThat(new String(upstream.requests().getLast().body()))
+          .contains("memory_save")
+          .doesNotContain(fact);
+    }
+  }
+
+  private String memoryCommand(final String... arguments) throws Exception {
+    final List<String> all = new ArrayList<>(List.of("memory"));
+    all.addAll(List.of(arguments));
+    final ProcessBuilder builder =
+        new ProcessBuilder(RunningProxy.command(all.toArray(String[]::new)))
+            .directory(folder.toFile())
+            .redirectErrorStream(true);
+    builder.environment().put("SVIGRUM_HOME", folder.resolve(".svigrum").toString());
+    return finish(builder.start());
+  }
+
+  private static String finish(final Process process) throws Exception {
+    final String output = new String(process.getInputStream().readAllBytes());
+    assertThat(process.waitFor(2, TimeUnit.MINUTES)).isTrue();
+    return output;
+  }
+
   @Test
   void the_real_cli_uses_a_github_login() throws Exception {
     try (FakeGitHub gitHub = FakeGitHub.start()) {
@@ -178,13 +231,25 @@ class RealCliSmokeTest {
   private Process start(
       final String upstream, final String provider, final String wireApi, final String model)
       throws IOException {
+    return start(upstream, provider, wireApi, model, Map.of());
+  }
+
+  private Process start(
+      final String upstream,
+      final String provider,
+      final String wireApi,
+      final String model,
+      final Map<String, String> variables)
+      throws IOException {
+    final Map<String, String> environment = new HashMap<>(variables);
+    environment.put("COPILOT_PROVIDER_API_KEY", "sk-smoke-test");
     final List<String> arguments =
         new ArrayList<>(List.of("wrap", "copilot", "--port", "0", "--provider-type", provider));
     if (wireApi != null) {
       arguments.addAll(List.of("--wire-api", wireApi));
     }
     arguments.addAll(List.of("--openai-api-url", upstream, "--anthropic-api-url", upstream));
-    return run(arguments, model, Map.of("COPILOT_PROVIDER_API_KEY", "sk-smoke-test"));
+    return run(arguments, model, environment);
   }
 
   private Process run(

@@ -4,6 +4,7 @@ import io.github.ghiloufibg.svigrum.compressors.Crushed;
 import io.github.ghiloufibg.svigrum.core.Settings;
 import io.github.ghiloufibg.svigrum.core.SvigrumCompressionException;
 import io.github.ghiloufibg.svigrum.core.SvigrumConfigException;
+import io.github.ghiloufibg.svigrum.memory.Embedder;
 import io.github.ghiloufibg.svigrum.transforms.ContentType;
 import io.github.ghiloufibg.svigrum.transforms.Models;
 import io.github.ghiloufibg.svigrum.transforms.ProseCompressor;
@@ -63,6 +64,37 @@ public final class LocalModels {
    */
   public static Models open(final Settings settings, final Supplier<HttpClient> client) {
     return new LocalModels(settings, client).models();
+  }
+
+  /** The model that finds memories by their meaning. */
+  public static Embedder embedder(final Settings settings, final Supplier<HttpClient> client) {
+    return new LocalModels(settings, client).new Meanings();
+  }
+
+  private final class Meanings implements Embedder {
+    private final Lazy<SentenceModel> model =
+        new Lazy<>("Finding memories by meaning", LocalModels.this::sentenceModel);
+
+    @Override
+    public Optional<float[]> embed(final String text) {
+      try {
+        return model.get().map(loaded -> loaded.embed(text));
+      } catch (final SvigrumCompressionException e) {
+        LOG.log(System.Logger.Level.DEBUG, "The sentence model failed: {0}", e.getMessage());
+        return Optional.empty();
+      }
+    }
+
+    @Override
+    public void close() {
+      model.close();
+    }
+  }
+
+  private SentenceModel sentenceModel() {
+    final BertTokenizer tokenizer =
+        BertTokenizer.read(store.get(ModelFile.sentencesTokenizer(models)));
+    return new SentenceModel(tokenizer, runtime().open(store.get(ModelFile.sentences(models)), 1));
   }
 
   private Models models() {

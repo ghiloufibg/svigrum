@@ -22,6 +22,7 @@ import picocli.CommandLine.Command;
       McpCommand.class,
       SavingsCommand.class,
       DashboardCommand.class,
+      MemoryCommand.class,
       OutputSavingsCommand.class,
       PerfCommand.class
     })

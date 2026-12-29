@@ -1,6 +1,7 @@
 package io.github.ghiloufibg.svigrum.core;
 
 import java.io.IOException;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -26,12 +27,21 @@ public final class UserFiles {
               StandardCopyOption.REPLACE_EXISTING);
         }
         Files.write(draft, content);
-        Files.move(draft, target, StandardCopyOption.REPLACE_EXISTING);
+        move(draft, target);
       } finally {
         Files.deleteIfExists(draft);
       }
     } catch (final IOException e) {
       throw new SvigrumConfigException("Cannot change " + path + ": " + e, e);
+    }
+  }
+
+  /** Without a moment in which there is no file. */
+  private static void move(final Path draft, final Path target) throws IOException {
+    try {
+      Files.move(draft, target, StandardCopyOption.ATOMIC_MOVE);
+    } catch (final AtomicMoveNotSupportedException e) {
+      Files.move(draft, target, StandardCopyOption.REPLACE_EXISTING);
     }
   }
 }

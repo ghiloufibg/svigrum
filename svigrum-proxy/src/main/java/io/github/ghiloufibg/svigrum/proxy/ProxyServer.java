@@ -4,7 +4,7 @@ import com.sun.net.httpserver.Headers;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import io.github.ghiloufibg.svigrum.ccr.OriginalStore;
-import io.github.ghiloufibg.svigrum.ccr.RetrievalLoop;
+import io.github.ghiloufibg.svigrum.ccr.ToolLoop;
 import io.github.ghiloufibg.svigrum.core.ApiFormat;
 import io.github.ghiloufibg.svigrum.core.Settings;
 import io.github.ghiloufibg.svigrum.core.SvigrumAuthException;
@@ -16,6 +16,7 @@ import io.github.ghiloufibg.svigrum.core.json.Json;
 import io.github.ghiloufibg.svigrum.core.json.JsonReader;
 import io.github.ghiloufibg.svigrum.core.json.JsonWriter;
 import io.github.ghiloufibg.svigrum.kompress.LocalModels;
+import io.github.ghiloufibg.svigrum.memory.Memories;
 import io.github.ghiloufibg.svigrum.metrics.RequestLog;
 import io.github.ghiloufibg.svigrum.policy.AuthClassifier;
 import io.github.ghiloufibg.svigrum.policy.AuthMode;
@@ -32,6 +33,7 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Arrays;
@@ -93,7 +95,12 @@ public final class ProxyServer implements AutoCloseable {
     gate.checkListening(address.getAddress());
     this.steering = new SteeringSettings(settings);
     this.compression =
-        new Compression(config.compression(), models(settings), new Steerer(steering), stats);
+        new Compression(
+            config.compression(),
+            models(settings),
+            new Steerer(steering),
+            memories(config, settings),
+            stats);
     this.requestLog =
         settings.isOn("STATELESS")
             ? Optional.empty()
@@ -105,6 +112,27 @@ public final class ProxyServer implements AutoCloseable {
     this.threads = Executors.newVirtualThreadPerTaskExecutor();
     server.setExecutor(threads);
     server.createContext("/", this::handle);
+  }
+
+  private static Optional<Memories> memories(final ProxyConfig config, final Settings settings) {
+    if (!config.withMemory()) {
+      return Optional.empty();
+    }
+    if (settings.isOn("STATELESS")) {
+      throw new SvigrumConfigException("Memory keeps files, so drop STATELESS or the memory");
+    }
+    if (!config.compression().isEnabled()) {
+      throw new SvigrumConfigException("Memory needs compression, which is turned off");
+    }
+    return Optional.of(
+        new Memories(
+            settings.home(),
+            settings.get("MEMORY_PROJECT_ROOT").map(Path::of),
+            LocalModels.embedder(
+                settings,
+                () ->
+                    UpstreamClient.client(
+                        settings, DOWNLOAD_TIMEOUT, HttpClient.Redirect.NORMAL))));
   }
 
   /** The models that these settings allow. */
@@ -356,7 +384,7 @@ public final class ProxyServer implements AutoCloseable {
     final Recorder recorder =
         new Recorder(exchange.getResponseBody(), request.format(), request.figures(), requestLog);
     exchange.setStreams(null, recorder);
-    if (request.canRetrieve()) {
+    if (!request.tools().isEmpty()) {
       relay(exchange, request, response, next -> send(exchange, path, next));
     } else {
       relay(exchange, response);
@@ -450,14 +478,14 @@ public final class ProxyServer implements AutoCloseable {
         && BYPASS.stream().noneMatch(name -> "true".equalsIgnoreCase(headers.getFirst(name)));
   }
 
-  /** Continues an answer in which the model asked for an original. */
-  private RetrievalLoop.Answer send(
+  /** Continues an answer in which the model called a tool of the proxy. */
+  private ToolLoop.Answer send(
       final HttpExchange exchange, final String path, final Json.Obj request) throws IOException {
     final HttpRequest continued =
         upstreamRequest(exchange, path, JsonWriter.COMPACT.writeBytes(request), Purpose.CONTINUE);
     final HttpResponse<InputStream> response =
         retries.send(() -> false, () -> upstream.send(continued));
-    return new RetrievalLoop.Answer(response.statusCode(), decoded(response));
+    return new ToolLoop.Answer(response.statusCode(), decoded(response));
   }
 
   private enum Purpose {
@@ -529,7 +557,7 @@ public final class ProxyServer implements AutoCloseable {
       final HttpExchange exchange,
       final Compression.Prepared request,
       final HttpResponse<InputStream> response,
-      final RetrievalLoop.Upstream next)
+      final ToolLoop.Upstream next)
       throws IOException {
     final String type = response.headers().firstValue("content-type").orElse("");
     final String encoding = response.headers().firstValue("content-encoding").orElse("identity");
@@ -543,7 +571,8 @@ public final class ProxyServer implements AutoCloseable {
       exchange.sendResponseHeaders(200, CHUNKED);
       final OutputStream agent = exchange.getResponseBody();
       try (InputStream source = decoded(response)) {
-        compression.retrievals().stream(request.format(), request.request(), source, agent, next);
+        compression.toolLoop().stream(
+            request.format(), request.request(), request.tools(), source, agent, next);
       } catch (final RuntimeException e) {
         // The answer has begun, so only a broken connection tells the agent that it is incomplete.
         stats.upstreamFailure();
@@ -555,8 +584,10 @@ public final class ProxyServer implements AutoCloseable {
     try (InputStream source = decoded(response)) {
       body = source.readAllBytes();
     }
-    final RetrievalLoop.Complete answer =
-        compression.retrievals().complete(request.format(), request.request(), body, next);
+    final ToolLoop.Complete answer =
+        compression
+            .toolLoop()
+            .complete(request.format(), request.request(), request.tools(), body, next);
     exchange.sendResponseHeaders(
         answer.status(), answer.body().length == 0 ? NO_BODY : answer.body().length);
     exchange.getResponseBody().write(answer.body());

@@ -11,6 +11,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.BinaryOperator;
 import java.util.function.Function;
 import java.util.zip.GZIPInputStream;
 
@@ -23,6 +24,12 @@ public final class Corpus {
   /** Runs our code on every case and returns the cases whose output differs. */
   public static List<String> differences(final String name, final Function<Json.Obj, Json.Obj> ours)
       throws IOException {
+    return roughDifferences(name, (in, expected) -> ours.apply(in));
+  }
+
+  /** The same for outputs that may differ a little, which our code gets to see. */
+  public static List<String> roughDifferences(
+      final String name, final BinaryOperator<Json.Obj> ours) throws IOException {
     final List<String> differences = new ArrayList<>();
     try (BufferedReader reader =
         new BufferedReader(
@@ -33,7 +40,8 @@ public final class Corpus {
       for (String line = reader.readLine(); line != null; line = reader.readLine()) {
         number++;
         final Json.Obj recorded = JsonReader.readObject(line.getBytes(UTF_8));
-        final Json.Obj actual = ours.apply((Json.Obj) recorded.get("in"));
+        final Json.Obj actual =
+            ours.apply((Json.Obj) recorded.get("in"), (Json.Obj) recorded.get("out"));
         if (!recorded.get("out").equals(actual)) {
           differences.add(describe(number, (Json.Obj) recorded.get("out"), actual));
         }

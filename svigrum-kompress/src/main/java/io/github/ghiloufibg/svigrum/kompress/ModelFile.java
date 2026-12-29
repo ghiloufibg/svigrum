@@ -14,6 +14,9 @@ import java.util.Optional;
  */
 record ModelFile(String name, URI source, Optional<String> entry, String sha256, long size) {
 
+  private static final String SENTENCES = "Qdrant/all-MiniLM-L6-v2-onnx";
+  private static final String SENTENCES_REVISION = "d13954661f83248295ba75c1ed411eef3b7b936e";
+
   private record Wheel(
       String os, String arch, String path, String entry, String sha256, long size) {}
 
@@ -108,6 +111,25 @@ record ModelFile(String name, URI source, Optional<String> entry, String sha256,
         Optional.empty(),
         "9fd55248d51d33976b324fc11592e28071da7d41e0e9401dfb7082e30574b7b1",
         2_132_967);
+  }
+
+  /** The model all-MiniLM-L6-v2, which compares the meaning of texts. */
+  static ModelFile sentences(final URI models) {
+    return new ModelFile(
+        "all-MiniLM-L6-v2/model.onnx",
+        file(models, SENTENCES, SENTENCES_REVISION, "model.onnx"),
+        Optional.empty(),
+        "bbd7b466f6d58e646fdc2bd5fd67b2f5e93c0b687011bd4548c420f7bd46f0c5",
+        90_387_630);
+  }
+
+  static ModelFile sentencesTokenizer(final URI models) {
+    return new ModelFile(
+        "all-MiniLM-L6-v2/tokenizer.json",
+        file(models, SENTENCES, SENTENCES_REVISION, "tokenizer.json"),
+        Optional.empty(),
+        "851ca67100d372ca3ae031a6abd168f53489eebfd7d89523f35c5c9b4d372c3c",
+        711_649);
   }
 
   private static URI file(

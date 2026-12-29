@@ -38,8 +38,8 @@ final class ChatStream extends StreamFilter {
   private boolean isContinued;
   private boolean isHeld;
 
-  ChatStream(final OutputStream out) {
-    super(out);
+  ChatStream(final OutputStream out, final OwnTools tools) {
+    super(out, tools);
   }
 
   @Override
@@ -119,7 +119,7 @@ final class ChatStream extends StreamFilter {
         result = result.with("delta", rewritten);
       }
     }
-    if (choice.text("finish_reason") != null && turn().isOnlyRetrieval()) {
+    if (choice.text("finish_reason") != null && turn().isOnlyForProxy()) {
       isHeld = true;
       result = result.with("finish_reason", Json.NULL);
     }
@@ -160,8 +160,8 @@ final class ChatStream extends StreamFilter {
     if (function.text("arguments") != null) {
       call.arguments.append(function.text("arguments"));
     }
-    // Until its name is complete, a call may still turn out to be a retrieval.
-    if (RetrievalTool.NAME.startsWith(call.name)) {
+    // Until its name is complete, a call may still turn out to be one for the proxy.
+    if (tools.mayBecome(call.name)) {
       return;
     }
     final boolean wasHeldBack = call.place < 0 && !isFirstPart;
@@ -190,7 +190,7 @@ final class ChatStream extends StreamFilter {
           "tool_calls",
           new Json.Arr(calls.values().stream().map(call -> (Json) call.complete()).toList()));
     }
-    return CompleteAnswers.messageTurn(new Json.Obj(message));
+    return CompleteAnswers.messageTurn(new Json.Obj(message), tools);
   }
 
   @Override

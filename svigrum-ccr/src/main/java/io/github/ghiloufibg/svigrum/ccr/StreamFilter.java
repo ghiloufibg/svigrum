@@ -6,21 +6,24 @@ import java.io.IOException;
 import java.io.OutputStream;
 
 /**
- * Forwards a streamed answer without its retrieval calls. If there is nothing else for the agent to
- * do, it also holds back the end, and what the model says next follows as part of the same answer.
+ * Forwards a streamed answer without the calls that the proxy answers. If there is nothing else for
+ * the agent to do, it also holds back the end, and what the model says next follows as part of the
+ * same answer.
  */
 abstract sealed class StreamFilter permits ChatStream, ItemStream, BlockStream {
   private final OutputStream out;
+  final OwnTools tools;
 
-  StreamFilter(final OutputStream out) {
+  StreamFilter(final OutputStream out, final OwnTools tools) {
     this.out = out;
+    this.tools = tools;
   }
 
-  static StreamFilter of(final ApiFormat format, final OutputStream out) {
+  static StreamFilter of(final ApiFormat format, final OutputStream out, final OwnTools tools) {
     return switch (format) {
-      case CHAT -> new ChatStream(out);
-      case RESPONSES -> new ItemStream(out);
-      case ANTHROPIC -> new BlockStream(out);
+      case CHAT -> new ChatStream(out, tools);
+      case RESPONSES -> new ItemStream(out, tools);
+      case ANTHROPIC -> new BlockStream(out, tools);
     };
   }
 
@@ -46,10 +49,6 @@ abstract sealed class StreamFilter permits ChatStream, ItemStream, BlockStream {
 
   final void flush() throws IOException {
     out.flush();
-  }
-
-  static boolean isRetrieval(final Json.Obj named) {
-    return RetrievalTool.NAME.equals(named.text("name"));
   }
 
   static int index(final Json.Obj data, final String name) {

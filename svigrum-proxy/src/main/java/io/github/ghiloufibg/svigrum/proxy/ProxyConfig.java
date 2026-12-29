@@ -14,7 +14,8 @@ public record ProxyConfig(
     Duration connectTimeout,
     Duration responseTimeout,
     boolean standalone,
-    CompressionConfig compression) {
+    CompressionConfig compression,
+    boolean withMemory) {
 
   public static final String DEFAULT_HOST = "127.0.0.1";
   public static final int DEFAULT_PORT = 8787;
@@ -34,7 +35,8 @@ public record ProxyConfig(
         Duration.ofSeconds(settings.integer("CONNECT_TIMEOUT_SECONDS", 10)),
         Duration.ofSeconds(settings.integer("REQUEST_TIMEOUT_SECONDS", 300)),
         true,
-        CompressionConfig.from(settings));
+        CompressionConfig.from(settings),
+        settings.isOn("MEMORY"));
   }
 
   public ProxyConfig withHost(final String value) {
@@ -47,7 +49,8 @@ public record ProxyConfig(
         connectTimeout,
         responseTimeout,
         standalone,
-        compression);
+        compression,
+        withMemory);
   }
 
   public ProxyConfig withPort(final int value) {
@@ -60,7 +63,8 @@ public record ProxyConfig(
         connectTimeout,
         responseTimeout,
         standalone,
-        compression);
+        compression,
+        withMemory);
   }
 
   public ProxyConfig withOpenAiUrl(final String value) {
@@ -73,7 +77,8 @@ public record ProxyConfig(
         connectTimeout,
         responseTimeout,
         standalone,
-        compression);
+        compression,
+        withMemory);
   }
 
   public ProxyConfig withAnthropicUrl(final String value) {
@@ -86,7 +91,8 @@ public record ProxyConfig(
         connectTimeout,
         responseTimeout,
         standalone,
-        compression);
+        compression,
+        withMemory);
   }
 
   public ProxyConfig withCompression(final CompressionConfig value) {
@@ -99,6 +105,21 @@ public record ProxyConfig(
         connectTimeout,
         responseTimeout,
         standalone,
+        value,
+        withMemory);
+  }
+
+  public ProxyConfig withMemory(final boolean value) {
+    return new ProxyConfig(
+        host,
+        port,
+        openAiUrl,
+        anthropicUrl,
+        maxBodyBytes,
+        connectTimeout,
+        responseTimeout,
+        standalone,
+        compression,
         value);
   }
 
@@ -113,7 +134,8 @@ public record ProxyConfig(
         connectTimeout,
         responseTimeout,
         false,
-        compression);
+        compression,
+        withMemory);
   }
 
   private static int port(final int value) {

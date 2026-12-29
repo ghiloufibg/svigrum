@@ -17,17 +17,59 @@ import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 @EnabledIfSystemProperty(named = "svigrum.models", matches = ".+")
 class TokenizerParityTest {
   private static final int LIMIT = 512;
+  private static final URI MODELS = URI.create("https://huggingface.co");
+  private static final double TOLERANCE = 0.0005;
+  private static final ModelStore STORE =
+      new ModelStore(
+          Path.of(System.getProperty("svigrum.models", "unused"), "models"),
+          false,
+          () -> HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NORMAL).build());
+
+  @Test
+  void sentences_become_the_same_vectors_as_in_the_reference() throws IOException {
+    final BertTokenizer tokenizer =
+        BertTokenizer.read(STORE.get(ModelFile.sentencesTokenizer(MODELS)));
+    final OnnxRuntime runtime =
+        OnnxRuntime.load(
+            STORE.get(
+                ModelFile.runtime(
+                        URI.create("https://files.pythonhosted.org"),
+                        System.getProperty("os.name"),
+                        System.getProperty("os.arch"))
+                    .orElseThrow()));
+    try (SentenceModel model =
+        new SentenceModel(tokenizer, runtime.open(STORE.get(ModelFile.sentences(MODELS)), 1))) {
+      assertThat(
+              Corpus.roughDifferences(
+                  "sentences",
+                  (in, out) ->
+                      Json.object(
+                          "tokens",
+                          numbers(tokenizer.encode(in.text("text"), 256)),
+                          "vector",
+                          sameOr(out.list("vector"), model.embed(in.text("text"))))))
+          .isEmpty();
+    }
+  }
+
+  /** The expected vector if this one is so close to it that only rounding can be the reason. */
+  private static Json sameOr(final List<Json> expected, final float... actual) {
+    for (int i = 0; i < actual.length; i++) {
+      if (Math.abs(((Json.Num) expected.get(i)).asDouble() - actual[i]) > TOLERANCE) {
+        return Json.of("differs at " + i + ": " + actual[i] + " for " + expected.get(i));
+      }
+    }
+    return new Json.Arr(expected);
+  }
+
+  private static Json numbers(final long... values) {
+    return new Json.Arr(Arrays.stream(values).mapToObj(value -> (Json) Json.of(value)).toList());
+  }
 
   @Test
   void words_become_the_same_tokens_as_in_the_reference() throws IOException {
-    final ModelStore store =
-        new ModelStore(
-            Path.of(System.getProperty("svigrum.models"), "models"),
-            false,
-            () -> HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NORMAL).build());
     final WordTokenizer tokenizer =
-        WordTokenizer.read(
-            store.get(ModelFile.kompressTokenizer(URI.create("https://huggingface.co"))));
+        WordTokenizer.read(STORE.get(ModelFile.kompressTokenizer(MODELS)));
     assertThat(Corpus.differences("words", in -> encoded(tokenizer, in))).isEmpty();
   }
 

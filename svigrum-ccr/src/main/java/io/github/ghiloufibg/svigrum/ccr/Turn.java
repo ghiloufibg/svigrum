@@ -9,29 +9,29 @@ import java.util.List;
  * What the model said in one answer.
  *
  * @param items the answer as it would appear in the history of the next request
- * @param retrievals its calls of the retrieval tool
+ * @param retrievals its calls of the tools that the proxy added
  * @param otherCalls the ids of its calls of the agent's tools
  */
-record Turn(List<Json> items, List<Call> retrievals, List<String> otherCalls) {
+record Turn(List<Json> items, List<Call> ownCalls, List<String> otherCalls) {
 
   /**
    * @param arguments JSON text
    */
-  record Call(String id, String arguments) {}
+  record Call(String id, String name, String arguments) {}
 
   /** Whether the agent has nothing to do, so that only the proxy can continue. */
-  boolean isOnlyRetrieval() {
-    return !retrievals.isEmpty() && otherCalls.isEmpty();
+  boolean isOnlyForProxy() {
+    return !ownCalls.isEmpty() && otherCalls.isEmpty();
   }
 
-  /** The next request, with the results of the retrieval calls. */
+  /** The next request, with the results of the calls that the proxy answers. */
   Json.Obj followUp(final ApiFormat format, final Json.Obj request, final List<String> results) {
     final List<Json> history = new ArrayList<>(request.list(format.history()));
     history.addAll(
         format == ApiFormat.RESPONSES && !isStored(request) ? withoutReferences(items) : items);
     final List<Json> blocks = new ArrayList<>();
-    for (int i = 0; i < retrievals.size(); i++) {
-      final Json id = Json.of(retrievals.get(i).id());
+    for (int i = 0; i < ownCalls.size(); i++) {
+      final Json id = Json.of(ownCalls.get(i).id());
       final Json result = Json.of(results.get(i));
       switch (format) {
         case CHAT ->

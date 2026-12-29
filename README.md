@@ -94,6 +94,8 @@ Without `COPILOT_PROVIDER_API_KEY`, `wrap copilot` uses your GitHub login if it 
 | `ORT_STRATEGY=system` | Uses the ONNX Runtime library installed on the system |
 | `SVIGRUM_PACKAGES_URL` | A mirror of `https://files.pythonhosted.org`, where ONNX Runtime and Magika come from |
 | `SVIGRUM_STATELESS=1` | Records no figures |
+| `SVIGRUM_MEMORY=1` | The same as `--memory`, see "Memory" |
+| `SVIGRUM_MEMORY_PROJECT_ROOT` | The folder whose memory is used, whatever folder the agent works in |
 | `SVIGRUM_BUDGET` | Refuses requests once this many dollars are spent, at list prices. All proxies on this machine share it. Models without a known price do not count |
 | `SVIGRUM_BUDGET_PERIOD` | `hourly`, `daily` (default) or `monthly` |
 | `SVIGRUM_BUDGET_ESTIMATED_BASIS` | What to do when a provider does not report its token counts: `count` an estimate (default), `ignore` it, or `block` further requests |
@@ -112,15 +114,30 @@ The proxy records figures about each request in `~/.svigrum/requests`, for a yea
 
 A program on the same machine can change the three output settings while the proxy runs, with a JSON object such as `{"SVIGRUM_OUTPUT_SHAPER": "1"}` sent to `POST /admin/runtime-env`. Conversations that have begun keep what they began with.
 
+## Memory
+
+With `svigrum wrap copilot --memory`, the model can save facts, decisions and preferences, and finds them again in later sessions in the same folder. What fits a new question is added to it; the model can also search. Without the option, nothing is saved or added.
+
+```bash
+svigrum memory list                  # what is known about this project, with IDs
+svigrum memory delete 1a2b3c4d       # or --everything
+svigrum memory export --all          # JSON, for all projects
+```
+
+Each project has its own file in `~/.svigrum/memory`, which only you can read. The text is not encrypted, and what fits a question goes to your model provider with it. The model is told not to save passwords or keys, but nothing checks that it obeys. A deleted memory is gone for good, but a conversation that already contains it keeps it.
+
+Its tools take about 600 tokens per request, which providers cache.
+
 ## Models
 
-These are downloaded into `~/.svigrum/models`, each when the first tool output needs it:
+These are downloaded into `~/.svigrum/models`, each when it is first needed:
 
 | What | Used for | Size |
 |---|---|---|
 | [ONNX Runtime](https://github.com/microsoft/onnxruntime) 1.26.0 | Runs the models on the processor | about 25 MB |
 | Google's [Magika](https://github.com/google/magika) | Recognizes the kind of content | 3 MB |
 | [Kompress-v2-base](https://huggingface.co/chopratejas/kompress-v2-base) (Apache 2.0) with the tokenizer of [ModernBERT](https://huggingface.co/answerdotai/ModernBERT-base) | Shortens prose of 64 words or more | 276 MB |
+| [all-MiniLM-L6-v2](https://huggingface.co/Qdrant/all-MiniLM-L6-v2-onnx) (Apache 2.0), only with `--memory` | Finds memories that fit a question | 91 MB |
 
 Every file must match a checksum that is built in, at each start. Requests never wait for a download: until a model is there, and if it cannot be had, rules recognize the content and prose is sent as it is. ONNX Runtime's own telemetry is switched off. Its C interface is called through Java's Foreign Function & Memory API, which works in the native executables on all three systems, so JNI is not used.
 
@@ -182,18 +199,17 @@ The parity tests compare the output with recorded answers of Headroom, in `svigr
 | In the Responses API, messages that the model wrote are not shortened | They are in the provider's cache as they are |
 | Requests with `previous_response_id` are not compressed | They do not show which tools the outputs come from |
 | Usage numbers only cover the last request when the proxy answered a retrieval in between | As in Headroom |
-| Savings are reported in tokens, not in money | A price list would soon be out of date |
 | `output-savings` only compares with held-out conversations | Headroom can also compare with a baseline from its `learn` command, which is out of scope |
 | Changing the output settings only affects new conversations | It would invalidate the provider's cache for the others |
 | The tokens of a model's reasoning do not count as output that steering can shorten | The instruction is about the text |
+| Memories are kept in a text file for each project, without a graph of relationships | Headroom uses two databases per project. Entities can still be searched for |
+| Memories are searched for with the question alone, once per question | Headroom adds recent tool output, with which our test questions no longer found the right memory, and searches again for each request, which changes what the provider has cached |
 | MCP: tools named `compress`, `retrieve` and `stats`, over standard input and output only, without Headroom's file reader | `PROJECT.md` |
 | No telemetry, update check or usage polling | Only the provider, GitHub sign-in and model downloads are contacted |
 
 ## Not included
 
 Svigrúm is independent of the Headroom project and contacts nobody but your model provider, GitHub for sign-in, and the hosts its models are downloaded from. It has no usage data, feedback, update checks or export of metrics.
-
-Planned, on this machine only, see `MILESTONES.md`: memory.
 
 Not planned: other agents and IDEs, model providers behind translation, and what Headroom's reference image lacks as well, which is compression of images and source code, and HTML extraction. `svigrum-parity/inventory.tsv` gives the reason for each file.
 

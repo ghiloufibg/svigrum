@@ -74,8 +74,8 @@ final class BlockStream extends StreamFilter {
   private boolean isContinued;
   private boolean isHeld;
 
-  BlockStream(final OutputStream out) {
-    super(out);
+  BlockStream(final OutputStream out, final OwnTools tools) {
+    super(out, tools);
   }
 
   @Override
@@ -91,7 +91,7 @@ final class BlockStream extends StreamFilter {
         final int index = index(data, "index");
         if (data.get("content_block") instanceof final Json.Obj block) {
           blocks.put(index, new Block(block));
-          if (isRetrieval(block)) {
+          if (tools.has(block)) {
             return;
           }
         }
@@ -108,7 +108,7 @@ final class BlockStream extends StreamFilter {
         }
       }
       case "message_delta" -> {
-        isHeld = turn().isOnlyRetrieval();
+        isHeld = turn().isOnlyForProxy();
         if (!isHeld) {
           forward(event);
         }
@@ -134,21 +134,22 @@ final class BlockStream extends StreamFilter {
   @Override
   Turn turn() {
     final List<Json> content = new ArrayList<>();
-    final List<Turn.Call> retrievals = new ArrayList<>();
+    final List<Turn.Call> ownCalls = new ArrayList<>();
     final List<String> otherCalls = new ArrayList<>();
     for (final Block block : blocks.values()) {
       if (!block.isEmptyText()) {
         content.add(block.complete());
       }
-      if (isRetrieval(block.start)) {
-        retrievals.add(new Turn.Call(block.start.text("id"), block.arguments()));
+      if (tools.has(block.start)) {
+        ownCalls.add(
+            new Turn.Call(block.start.text("id"), block.start.text("name"), block.arguments()));
       } else if ("tool_use".equals(block.start.text("type"))) {
         otherCalls.add(block.start.text("id"));
       }
     }
     return new Turn(
         List.of(Json.object("role", Json.of("assistant"), "content", new Json.Arr(content))),
-        retrievals,
+        ownCalls,
         otherCalls);
   }
 

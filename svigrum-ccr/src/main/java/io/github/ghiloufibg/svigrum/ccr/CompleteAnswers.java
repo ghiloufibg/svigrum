@@ -12,11 +12,11 @@ import java.util.Map;
 final class CompleteAnswers {
   private CompleteAnswers() {}
 
-  static Turn read(final ApiFormat format, final Json.Obj answer) {
+  static Turn read(final ApiFormat format, final Json.Obj answer, final OwnTools tools) {
     return switch (format) {
-      case CHAT -> messageTurn(message(answer));
-      case RESPONSES -> itemTurn(answer.list("output"));
-      case ANTHROPIC -> blockTurn(answer.list("content"));
+      case CHAT -> messageTurn(message(answer), tools);
+      case RESPONSES -> itemTurn(answer.list("output"), tools);
+      case ANTHROPIC -> blockTurn(answer.list("content"), tools);
     };
   }
 
@@ -43,44 +43,48 @@ final class CompleteAnswers {
     return new Json.Obj(message);
   }
 
-  static Turn messageTurn(final Json.Obj message) {
-    final List<Turn.Call> retrievals = new ArrayList<>();
+  static Turn messageTurn(final Json.Obj message, final OwnTools tools) {
+    final List<Turn.Call> ownCalls = new ArrayList<>();
     final List<String> otherCalls = new ArrayList<>();
     for (final Json item : message.list("tool_calls")) {
       if (item instanceof final Json.Obj call) {
-        if (call.get("function") instanceof final Json.Obj function
-            && StreamFilter.isRetrieval(function)) {
-          retrievals.add(new Turn.Call(call.text("id"), arguments(function.get("arguments"))));
+        if (call.get("function") instanceof final Json.Obj function && tools.has(function)) {
+          ownCalls.add(
+              new Turn.Call(
+                  call.text("id"), function.text("name"), arguments(function.get("arguments"))));
         } else {
           otherCalls.add(call.text("id"));
         }
       }
     }
-    return new Turn(List.of(message), retrievals, otherCalls);
+    return new Turn(List.of(message), ownCalls, otherCalls);
   }
 
-  static Turn itemTurn(final List<Json> items) {
-    final List<Turn.Call> retrievals = new ArrayList<>();
+  static Turn itemTurn(final List<Json> items, final OwnTools tools) {
+    final List<Turn.Call> ownCalls = new ArrayList<>();
     final List<String> otherCalls = new ArrayList<>();
     for (final Json entry : items) {
       if (entry instanceof final Json.Obj item && item.text("call_id") != null) {
-        if (StreamFilter.isRetrieval(item)) {
-          retrievals.add(new Turn.Call(item.text("call_id"), arguments(item.get("arguments"))));
+        if (tools.has(item)) {
+          ownCalls.add(
+              new Turn.Call(
+                  item.text("call_id"), item.text("name"), arguments(item.get("arguments"))));
         } else {
           otherCalls.add(item.text("call_id"));
         }
       }
     }
-    return new Turn(items, retrievals, otherCalls);
+    return new Turn(items, ownCalls, otherCalls);
   }
 
-  private static Turn blockTurn(final List<Json> blocks) {
-    final List<Turn.Call> retrievals = new ArrayList<>();
+  private static Turn blockTurn(final List<Json> blocks, final OwnTools tools) {
+    final List<Turn.Call> ownCalls = new ArrayList<>();
     final List<String> otherCalls = new ArrayList<>();
     for (final Json item : blocks) {
       if (item instanceof final Json.Obj block && "tool_use".equals(block.text("type"))) {
-        if (StreamFilter.isRetrieval(block)) {
-          retrievals.add(new Turn.Call(block.text("id"), arguments(block.get("input"))));
+        if (tools.has(block)) {
+          ownCalls.add(
+              new Turn.Call(block.text("id"), block.text("name"), arguments(block.get("input"))));
         } else {
           otherCalls.add(block.text("id"));
         }
@@ -88,7 +92,7 @@ final class CompleteAnswers {
     }
     return new Turn(
         List.of(Json.object("role", Json.of("assistant"), "content", new Json.Arr(blocks))),
-        retrievals,
+        ownCalls,
         otherCalls);
   }
 
@@ -101,16 +105,20 @@ final class CompleteAnswers {
   }
 
   /**
-   * Removes the retrieval calls from an answer, and puts what the model said before in front.
+   * Removes the calls for the proxy from an answer, and puts what the model said before in front.
    *
    * @param before what {@link #said} returned for the answers that this one continues
    */
-  static Json.Obj clean(final ApiFormat format, final Json.Obj answer, final List<Json> before) {
+  static Json.Obj clean(
+      final ApiFormat format,
+      final Json.Obj answer,
+      final List<Json> before,
+      final OwnTools tools) {
     return switch (format) {
-      case CHAT -> cleanChat(answer, before);
+      case CHAT -> cleanChat(answer, before, tools);
       case RESPONSES ->
-          RetrievalTool.withoutTool(answer).with("output", joined(before, said(format, answer)));
-      case ANTHROPIC -> answer.with("content", joined(before, said(format, answer)));
+          tools.hiddenIn(answer).with("output", joined(before, said(format, answer, tools)));
+      case ANTHROPIC -> answer.with("content", joined(before, said(format, answer, tools)));
     };
   }
 
@@ -121,53 +129,52 @@ final class CompleteAnswers {
   }
 
   /** What the agent may see of an answer: texts, blocks or items. */
-  static List<Json> said(final ApiFormat format, final Json.Obj answer) {
+  static List<Json> said(final ApiFormat format, final Json.Obj answer, final OwnTools tools) {
     return switch (format) {
       case CHAT -> {
         final String text = message(answer).text("content");
         yield text == null || text.isEmpty() ? List.of() : List.of(Json.of(text));
       }
-      case RESPONSES -> visibleItems(answer.list("output"));
+      case RESPONSES -> visibleItems(answer.list("output"), tools);
       case ANTHROPIC ->
           answer.list("content").stream()
-              .filter(
-                  item ->
-                      !(item instanceof final Json.Obj block && StreamFilter.isRetrieval(block)))
+              .filter(item -> !(item instanceof final Json.Obj block && tools.has(block)))
               .toList();
     };
   }
 
-  /** Reasoning that led to a retrieval is left out, see {@link ItemStream}. */
-  private static List<Json> visibleItems(final List<Json> items) {
+  /** Reasoning that led to a call for the proxy is left out, see {@link ItemStream}. */
+  private static List<Json> visibleItems(final List<Json> items, final OwnTools tools) {
     final List<Json> visible = new ArrayList<>();
     final List<Json> reasoning = new ArrayList<>();
-    boolean leadsToRetrieval = false;
+    boolean isForProxy = false;
     for (final Json entry : items) {
-      if (entry instanceof final Json.Obj item && StreamFilter.isRetrieval(item)) {
-        leadsToRetrieval = true;
+      if (entry instanceof final Json.Obj item && tools.has(item)) {
+        isForProxy = true;
       } else if (entry instanceof final Json.Obj item && "reasoning".equals(item.text("type"))) {
         reasoning.add(entry);
-        leadsToRetrieval = false;
+        isForProxy = false;
       } else {
         visible.addAll(reasoning);
         reasoning.clear();
         visible.add(entry);
       }
     }
-    if (!leadsToRetrieval) {
+    if (!isForProxy) {
       visible.addAll(reasoning);
     }
     return visible;
   }
 
-  private static Json.Obj cleanChat(final Json.Obj answer, final List<Json> before) {
+  private static Json.Obj cleanChat(
+      final Json.Obj answer, final List<Json> before, final OwnTools tools) {
     final StringBuilder text = new StringBuilder();
     before.forEach(part -> text.append(((Json.Str) part).value()));
     final List<Json> choices = new ArrayList<>();
     for (final Json item : answer.list("choices")) {
       if (item instanceof final Json.Obj choice
           && choice.get("message") instanceof final Json.Obj message) {
-        choices.add(choice.with("message", cleanMessage(message, text.toString())));
+        choices.add(choice.with("message", cleanMessage(message, text.toString(), tools)));
         text.setLength(0);
       } else {
         choices.add(item);
@@ -176,7 +183,8 @@ final class CompleteAnswers {
     return answer.with("choices", new Json.Arr(choices));
   }
 
-  private static Json.Obj cleanMessage(final Json.Obj message, final String before) {
+  private static Json.Obj cleanMessage(
+      final Json.Obj message, final String before, final OwnTools tools) {
     Json.Obj cleaned = message;
     if (!before.isEmpty()) {
       final String after = message.text("content") == null ? "" : message.text("content");
@@ -189,7 +197,7 @@ final class CompleteAnswers {
                 item ->
                     !(item instanceof final Json.Obj call
                         && call.get("function") instanceof final Json.Obj function
-                        && StreamFilter.isRetrieval(function)))
+                        && tools.has(function)))
             .toList();
     if (kept.size() == calls.size()) {
       return cleaned;

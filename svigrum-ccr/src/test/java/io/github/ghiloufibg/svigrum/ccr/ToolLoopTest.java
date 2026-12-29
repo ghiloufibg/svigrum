@@ -20,6 +20,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Queue;
 import java.util.Random;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -27,7 +28,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
-class RetrievalLoopTest {
+class ToolLoopTest {
   private static final String KEY = "0123456789abcdef01234567";
   private static final String ORIGINAL = "all lines — even \"quoted\" ones\n";
 
@@ -37,8 +38,8 @@ class RetrievalLoopTest {
           OriginalStore.DEFAULT_ENTRIES,
           Clock.systemUTC(),
           Optional.empty());
-  private final RetrievalLoop loop = new RetrievalLoop(store);
-  private final Queue<RetrievalLoop.Answer> script = new ArrayDeque<>();
+  private final ToolLoop loop = new ToolLoop(store);
+  private final Queue<ToolLoop.Answer> script = new ArrayDeque<>();
   private final List<Json.Obj> sent = new ArrayList<>();
 
   @BeforeEach
@@ -79,17 +80,17 @@ class RetrievalLoopTest {
   }
 
   private void willAnswer(final int status, final String text, final int seed) {
-    script.add(new RetrievalLoop.Answer(status, split(text, seed)));
+    script.add(new ToolLoop.Answer(status, split(text, seed)));
   }
 
   private String stream(final ApiFormat format, final String first, final int seed)
       throws IOException {
     final ByteArrayOutputStream agent = new ByteArrayOutputStream();
-    loop.stream(format, request(format), split(first, seed), agent, this::send);
+    loop.stream(format, request(format), loop.retrieval(), split(first, seed), agent, this::send);
     return agent.toString(StandardCharsets.UTF_8);
   }
 
-  private RetrievalLoop.Answer send(final Json.Obj request) {
+  private ToolLoop.Answer send(final Json.Obj request) {
     sent.add(request);
     return script.remove();
   }
@@ -204,6 +205,25 @@ class RetrievalLoopTest {
     assertThat(loop.additions("b"))
         .hasValue("[Result of headroom_retrieve({\"hash\":\"" + KEY + "\"})]\n" + ORIGINAL);
     assertThat(loop.additions("c")).isEmpty();
+  }
+
+  @Test
+  void a_call_that_changes_something_runs_once() throws IOException {
+    final AtomicInteger calls = new AtomicInteger();
+    final OwnTools tools =
+        loop.retrieval()
+            .and(new OwnTools(Map.of("save", arguments -> "saved " + calls.incrementAndGet())));
+    final String first =
+        events(
+            callChunk(0, "s", "save", "{}"),
+            callChunk(1, "b", "bash", "{}"),
+            chunk("{}", "'tool_calls'"),
+            "[DONE]");
+    final ByteArrayOutputStream agent = new ByteArrayOutputStream();
+    loop.stream(ApiFormat.CHAT, request(ApiFormat.CHAT), tools, split(first, 1), agent, this::send);
+    assertThat(agent.toString(StandardCharsets.UTF_8)).contains("bash").doesNotContain("save");
+    assertThat(loop.additions("b")).hasValue("[Result of save({})]\nsaved 1");
+    assertThat(loop.additions("b")).hasValue("[Result of save({})]\nsaved 1");
   }
 
   @Test
@@ -481,8 +501,13 @@ class RetrievalLoopTest {
   }
 
   private String complete(final ApiFormat format, final String first) throws IOException {
-    final RetrievalLoop.Complete result =
-        loop.complete(format, request(format), first.getBytes(StandardCharsets.UTF_8), this::send);
+    final ToolLoop.Complete result =
+        loop.complete(
+            format,
+            request(format),
+            loop.retrieval(),
+            first.getBytes(StandardCharsets.UTF_8),
+            this::send);
     assertThat(result.status()).isEqualTo(200);
     return new String(result.body(), StandardCharsets.UTF_8);
   }
