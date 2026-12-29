@@ -83,4 +83,4 @@ jobs:
           } > "$RUNNER_TEMP/notes.md"
           # A version with a suffix, such as 0.1.0-alpha.1, is marked as a pre-release.
           case "$VERSION" in *-*) prerelease=--prerelease ;; *) prerelease= ;; esac
-          gh release create "$VERSION" $prerelease --verify-tag --title "Svigrúm ${VERSION#v}" --notes-file "$RUNNER_TEMP/notes.md" *
+          gh release create "$VERSION" $prerelease --verify-tag --generate-notes --title "Svigrúm ${VERSION#v}" --notes-file "$RUNNER_TEMP/notes.md" *

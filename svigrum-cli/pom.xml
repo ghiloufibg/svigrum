@@ -71,6 +71,18 @@
             <arg>-Aproject=${project.groupId}/${project.artifactId}</arg>
           </compilerArgs>
         </configuration>
+        <executions>
+          <execution>
+            <id>default-testCompile</id>
+            <configuration>
+              <!-- The option of the picocli processor has no processor to read it in test sources. -->
+              <compilerArgs combine.self="override">
+                <arg>-Xlint:all,-processing,-restricted,-serial</arg>
+                <arg>-Werror</arg>
+              </compilerArgs>
+            </configuration>
+          </execution>
+        </executions>
       </plugin>
     </plugins>
   </build>

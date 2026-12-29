@@ -154,6 +154,18 @@ Kompress is off, because it needs seconds and about 830 MB of memory, and saves 
 
 For a machine without access to the internet, copy `~/.svigrum/models` from another one with the same system.
 
+## Network access
+
+Every host that Svigrúm can contact, for a firewall allowlist. Nothing else is contacted: there is no telemetry, no check for updates, and the dashboard loads nothing from outside.
+
+| Host | When | Setting |
+|---|---|---|
+| `api.openai.com` and `api.anthropic.com` | Always: the providers that requests are forwarded to | `OPENAI_TARGET_API_URL`, `ANTHROPIC_TARGET_API_URL` name your own gateway instead |
+| `api.githubcopilot.com` and `api.github.com`, or `copilot-api.<host>` and `api.<host>` on GitHub Enterprise Cloud | Only with a GitHub subscription login, which uses them to sign in and list models | Not used with a provider key |
+| `files.pythonhosted.org` and `huggingface.co` | Only with `SVIGRUM_ALLOW_PUBLIC_DOWNLOADS=1`, to fetch the models | Off by default; `SVIGRUM_PACKAGES_URL` and `HF_ENDPOINT` name a mirror of your own, and `SVIGRUM_OFFLINE=1` blocks every download |
+
+The proxy listens on `127.0.0.1` unless you tell it otherwise, and then it needs a token or your explicit consent. Requests from web pages are refused, and `/stats` and `/admin` need the token from other machines.
+
 ## Build
 
 ```bash
