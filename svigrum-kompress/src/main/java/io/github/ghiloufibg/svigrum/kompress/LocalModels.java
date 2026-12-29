@@ -35,6 +35,12 @@ public final class LocalModels {
   private static final Duration MAX_TIME = Duration.ofSeconds(15);
   private static final int MAX_FAILURES = 3;
 
+  /**
+   * The same on every machine, because the split of the work between threads can change the last
+   * digits of a result, and so which words are kept. Fewer cores than this only share the work.
+   */
+  private static final int KOMPRESS_THREADS = 4;
+
   /** More threads hardly make this small model faster. */
   private static final int DETECTION_THREADS = 4;
 
@@ -225,7 +231,8 @@ public final class LocalModels {
     final WordTokenizer tokenizer =
         WordTokenizer.read(store.get(ModelFile.kompressTokenizer(models)));
     final Path model = store.get(ModelFile.kompress(models));
-    return new Kompress(tokenizer, new ScoringModel(runtime().open(model, 0))).probed();
+    return new Kompress(tokenizer, new ScoringModel(runtime().open(model, KOMPRESS_THREADS)))
+        .probed();
   }
 
   /** The model of Kompress. */
