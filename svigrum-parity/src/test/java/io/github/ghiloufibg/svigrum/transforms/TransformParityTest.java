@@ -221,7 +221,7 @@ class TransformParityTest {
     return result(
         "messages",
         new MessageRouter(router, ModelTokens.of("gpt-4o"))
-            .rewrite(in.list("messages"), (int) ((Json.Num) in.get("start")).asDouble()));
+            .rewrite(in.list("messages"), (int) ((Json.Num) in.get("start")).asDouble(), true));
   }
 
   @Test

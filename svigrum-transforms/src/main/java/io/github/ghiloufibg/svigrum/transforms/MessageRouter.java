@@ -49,8 +49,12 @@ public final class MessageRouter {
     this.tokens = tokens;
   }
 
-  /** Compresses the messages from {@code start} on. Those before it were already sent. */
-  public Rewritten rewrite(final List<Json> messages, final int start) {
+  /**
+   * Compresses the messages from {@code start} on. Those before it were already sent.
+   *
+   * @param pointsBack whether a text that was already shown is replaced by a reference to it
+   */
+  public Rewritten rewrite(final List<Json> messages, final int start, final boolean pointsBack) {
     final Run run = new Run(messages);
     final List<Json> rewritten = new ArrayList<>(messages.subList(0, start));
     for (int i = start; i < messages.size(); i++) {
@@ -60,7 +64,9 @@ public final class MessageRouter {
               : messages.get(i));
     }
     return new Rewritten(
-        run.withoutRepetition(rewritten, start), run.texts.originals(), run.texts.steps());
+        pointsBack ? run.withoutRepetition(rewritten, start) : List.copyOf(rewritten),
+        run.texts.originals(),
+        run.texts.steps());
   }
 
   static String role(final Json.Obj message) {
@@ -387,7 +393,8 @@ public final class MessageRouter {
                   : ((Json.Obj) block.list("content").get(part)).text("text");
           if (text != null && !text.isEmpty()) {
             final ToolCalls.Call call = calls.get(block.text("tool_use_id"));
-            final boolean isFixed = isSent || isMarkedForCache(block) || mustNotChange(call, text);
+            final boolean isFixed =
+                isSent || (index < newTurn && isMarkedForCache(block)) || mustNotChange(call, text);
             places.add(new Place(index, i, part));
             passages.add(new RepeatedPassages.Passage(text, index, isFixed));
           }

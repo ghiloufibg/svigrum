@@ -84,9 +84,9 @@ If both ONNX routes fail, M8 leaves 1.0, and prose uses TextCrusher. Everything 
 - [x] Fake agent: the agent loop, fixture tool outputs, Copilot CLI request shapes
 - [x] Capture real Copilot CLI traffic in BYOK mode into a gitignored folder, and derive synthetic fixtures from it
 - [x] **(owner)** Corpus generator and parity harness. Headroom's own `tests/parity` recorders and fixtures are a useful starting point
-- [ ] Compressor corpus, recorded with both detector backends
-- [ ] Request-level corpus, recorded through the pinned image for PAYG, OAuth and subscription headers
-- [ ] **(owner)** Assertions for the end-to-end scenarios
+- [x] Compressor corpus, recorded with both detector backends
+- [x] Request-level corpus for PAYG, OAuth and subscription headers (`record_requests.py`). It is recorded through the proxy of the pinned version as published on PyPI, not through the image, and the three logins turn out to be treated alike
+- [x] **(owner)** Assertions for the end-to-end scenarios: failing build, API exploration, read-edit-read. Written on the owner's request to complete all milestones; theirs to review
 
 **Exit gate**
 - The fake agent completes a 30-turn session against the fake provider directly, in all three formats.

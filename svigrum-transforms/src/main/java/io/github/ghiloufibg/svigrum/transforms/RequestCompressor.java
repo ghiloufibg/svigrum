@@ -130,7 +130,10 @@ public final class RequestCompressor implements AutoCloseable {
       final Rewritten shorter =
           format == ApiFormat.RESPONSES
               ? new ItemRouter(router, tokens).rewrite(fresh.messages(), start)
-              : new MessageRouter(router, tokens).rewrite(fresh.messages(), start);
+              : new MessageRouter(router, tokens)
+                  // With Chat Completions, models take the reference for missing output and run
+                  // the command again.
+                  .rewrite(fresh.messages(), start, format == ApiFormat.ANTHROPIC);
       return shorter.after(fresh);
     };
   }

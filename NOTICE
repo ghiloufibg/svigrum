@@ -18,7 +18,7 @@ Licensed under the Apache License, Version 2.0
 unidiff
 UnifiedDiff.java follows unidiff 0.4.1 (https://github.com/messense/unidiff-rs), under the MIT
 License, whose text is below.
-Copyright (c) 2017 messense
+Copyright (c) 2016 messense
 
 miniz_oxide
 DeflateSize.java is ported from miniz_oxide 0.9.1 (https://github.com/Frommi/miniz_oxide).

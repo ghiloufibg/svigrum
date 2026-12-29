@@ -115,6 +115,8 @@ The parity tests compare the output with recorded answers of Headroom, in `svigr
 | If the model calls the retrieval tool together with other tools, it gets the original with the output of the first of them | Headroom drops the other calls and asks again |
 | The original is returned as it is, not inside JSON | It takes fewer tokens |
 | Originals live for 30 minutes after their last use, not after their creation | Their markers are still in the conversation |
+| Anthropic cache markers are never added | Headroom adds one if there is none, but the CLI always sets its own |
+| In the Responses API, messages that the model wrote are not shortened | They are in the provider's cache as they are |
 | Requests with `previous_response_id` are not compressed | They do not show which tools the outputs come from |
 | Usage numbers only cover the last request when the proxy answered a retrieval in between | As in Headroom |
 | Savings are reported in tokens, not in money | A price list would soon be out of date |

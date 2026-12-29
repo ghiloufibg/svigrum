@@ -18,6 +18,7 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.file.Path;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -124,6 +125,52 @@ class CompressionTest {
       assertThat(text).contains("src/module" + build + "_323.c: undefined reference");
     }
     assertThat(stats()).contains("\"input_tokens_saved\":").doesNotContain("saved\":0,");
+  }
+
+  /** An agent can only edit a file if it sees every character of it. */
+  @ParameterizedTest
+  @MethodSource("formats")
+  void files_arrive_complete_before_and_after_an_edit(
+      final WireFormat format, final boolean streaming) {
+    final String before =
+        IntStream.range(0, 300)
+            .mapToObj(i -> "    int field" + i + " = compute(" + i * 7 + ");  // step " + i)
+            .collect(Collectors.joining("\n", "class Steps {\n", "\n}\n"));
+    final String after = before.replace("compute(700)", "compute(701)");
+    final Iterator<String> reads = List.of(before, after).iterator();
+    provider.reply(
+        Reply.call("c1", "bash", "{\"command\":\"cat src/Steps.java\"}"),
+        Reply.call("c2", "edit", "{\"path\":\"src/Steps.java\",\"old_str\":\"700\"}"),
+        Reply.call("c3", "bash", "{\"command\":\"cat src/Steps.java\"}"),
+        Reply.text("Done"));
+    final FakeAgent agent =
+        agent(
+            format,
+            streaming,
+            Map.of("bash", ignored -> reads.next(), "edit", ignored -> "The file was updated"));
+    assertThat(agent.run("Change step 100")).isEqualTo("Done");
+
+    final List<RecordedRequest> requests = provider.requests();
+    assertThat(texts(history(requests.get(1)).getLast())).contains(before);
+    assertThat(texts(history(requests.get(2)).getLast())).contains("The file was updated");
+    final List<String> seen =
+        history(requests.get(3)).stream().flatMap(CompressionTest::textsOf).toList();
+    assertThat(seen).contains(before);
+    assertThat(texts(history(requests.get(3)).getLast())).contains(after);
+  }
+
+  private static List<String> texts(final Json value) {
+    return textsOf(value).toList();
+  }
+
+  private static Stream<String> textsOf(final Json value) {
+    return switch (value) {
+      case Json.Str(final String text) -> Stream.of(text);
+      case Json.Arr(final List<Json> items) -> items.stream().flatMap(CompressionTest::textsOf);
+      case Json.Obj(final Map<String, Json> members) ->
+          members.values().stream().flatMap(CompressionTest::textsOf);
+      default -> Stream.empty();
+    };
   }
 
   /** Counts the tokens of all texts in the recorded requests, and compares with the report. */
