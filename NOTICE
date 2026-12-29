@@ -20,6 +20,11 @@ UnifiedDiff.java follows unidiff 0.4.1 (https://github.com/messense/unidiff-rs),
 License, whose text is below.
 Copyright (c) 2016 messense
 
+LiteLLM
+prices.tsv holds list prices from litellm 1.115.1 (https://github.com/BerriAI/litellm), under
+the MIT License, whose text is below.
+Copyright (c) 2023 Berri AI
+
 miniz_oxide
 DeflateSize.java is ported from miniz_oxide 0.9.1 (https://github.com/Frommi/miniz_oxide).
 MIT License

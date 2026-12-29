@@ -1,6 +1,7 @@
 package io.github.ghiloufibg.svigrum.proxy;
 
-import io.github.ghiloufibg.svigrum.metrics.OutputTokens;
+import io.github.ghiloufibg.svigrum.core.ApiFormat;
+import io.github.ghiloufibg.svigrum.metrics.AnswerTokens;
 import io.github.ghiloufibg.svigrum.metrics.RequestLog;
 import io.github.ghiloufibg.svigrum.metrics.RequestRecord;
 import java.io.IOException;
@@ -11,31 +12,38 @@ import java.util.OptionalInt;
 /** Passes an answer on, and records the request's figures once it is complete. */
 final class Recorder extends OutputStream {
   private final OutputStream agent;
+  private final ApiFormat format;
   private final RequestRecord entry;
   private final Optional<RequestLog> log;
-  private final Optional<OutputTokens> tokens;
+  private final AnswerTokens tokens = new AnswerTokens();
 
-  Recorder(final OutputStream agent, final RequestRecord entry, final Optional<RequestLog> log) {
+  Recorder(
+      final OutputStream agent,
+      final ApiFormat format,
+      final RequestRecord entry,
+      final Optional<RequestLog> log) {
     this.agent = agent;
+    this.format = format;
     this.entry = entry;
     this.log = log;
-    tokens = entry.answer().map(answer -> new OutputTokens());
   }
 
   void complete() {
-    final OptionalInt count = tokens.map(OutputTokens::visible).orElse(OptionalInt.empty());
-    log.ifPresent(
-        target ->
-            target.append(
-                entry.withAnswer(
-                    count.isEmpty()
-                        ? Optional.empty()
-                        : entry
-                            .answer()
-                            .map(
-                                answer ->
-                                    new RequestRecord.Answer(
-                                        answer.isHeldOut(), answer.group(), count.getAsInt())))));
+    if (log.isEmpty()) {
+      return;
+    }
+    final OptionalInt visible = tokens.visible();
+    log.get()
+        .append(
+            entry.with(
+                tokens.usage(format),
+                entry
+                    .answer()
+                    .filter(answer -> visible.isPresent())
+                    .map(
+                        answer ->
+                            new RequestRecord.Answer(
+                                answer.isHeldOut(), answer.group(), visible.getAsInt()))));
   }
 
   @Override
@@ -46,7 +54,7 @@ final class Recorder extends OutputStream {
   @Override
   public void write(final byte[] source, final int offset, final int count) throws IOException {
     agent.write(source, offset, count);
-    tokens.ifPresent(counter -> counter.add(source, offset, count));
+    tokens.add(source, offset, count);
   }
 
   @Override

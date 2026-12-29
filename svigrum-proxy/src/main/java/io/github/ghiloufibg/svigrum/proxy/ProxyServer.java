@@ -27,9 +27,11 @@ import java.io.OutputStream;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.URI;
+import java.net.URLDecoder;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Arrays;
@@ -48,7 +50,7 @@ import java.util.zip.GZIPInputStream;
 /** The local HTTP server that the agent talks to. */
 public final class ProxyServer implements AutoCloseable {
   private static final System.Logger LOG = System.getLogger(ProxyServer.class.getName());
-  private static final Pattern PROJECT_PREFIX = Pattern.compile("^/p/[^/]+(?=/|$)");
+  private static final Pattern PROJECT_PREFIX = Pattern.compile("^/p/([^/]+)(?=/|$)");
   private static final int STREAM_BUFFER = 16 * 1024;
   private static final int BACKLOG = 128;
   private static final int MAX_SETTINGS_REQUEST = 16 * 1024;
@@ -72,6 +74,8 @@ public final class ProxyServer implements AutoCloseable {
   private final Retries retries;
   private final Optional<RateLimit> limit;
   private final Optional<RequestLog> requestLog;
+  private final Optional<Budget> budget;
+  private final Dashboard dashboard;
   private final Instant started = Instant.now();
 
   private ProxyServer(
@@ -94,6 +98,8 @@ public final class ProxyServer implements AutoCloseable {
         settings.isOn("STATELESS")
             ? Optional.empty()
             : Optional.of(new RequestLog(settings.home()));
+    this.budget = Budget.from(settings, requestLog);
+    this.dashboard = new Dashboard(requestLog);
     this.server = HttpServer.create(address, BACKLOG);
     this.upstream = new UpstreamClient(settings, config.connectTimeout());
     this.threads = Executors.newVirtualThreadPerTaskExecutor();
@@ -179,8 +185,10 @@ public final class ProxyServer implements AutoCloseable {
         default -> {
           if (path.equals("/v1/retrieve") || path.startsWith("/v1/retrieve/")) {
             retrieve(exchange, path);
+          } else if (Dashboard.covers(path)) {
+            showDashboard(exchange, path);
           } else {
-            forward(exchange, path.isEmpty() ? "/" : path);
+            forward(exchange, path.isEmpty() ? "/" : path, projectName(project));
           }
         }
       }
@@ -194,6 +202,24 @@ public final class ProxyServer implements AutoCloseable {
     } catch (final RuntimeException e) {
       LOG.log(System.Logger.Level.ERROR, "Unexpected failure: " + describe(e));
       sendError(exchange, 500, "internal_error", "Svigrum failed to handle this request");
+    }
+  }
+
+  /** The folder that the agent works in, which it was started with an address for. */
+  private static String projectName(final Matcher prefix) {
+    return prefix.reset().find()
+        ? URLDecoder.decode(prefix.group(1).replace("+", "%2B"), StandardCharsets.UTF_8)
+            .replaceAll("\\p{Cntrl}", "")
+        : "";
+  }
+
+  private void showDashboard(final HttpExchange exchange, final String path) throws IOException {
+    if (!AccessGate.isLocal(caller(exchange), exchange.getRequestHeaders())) {
+      sendError(exchange, 403, "local_only", "The dashboard is only shown on this machine");
+    } else if (!exchange.getRequestMethod().equals("GET")) {
+      sendError(exchange, 405, "method_not_allowed", "Use GET");
+    } else if (!dashboard.answer(exchange, path)) {
+      sendError(exchange, 404, "not_found", "No such page");
     }
   }
 
@@ -284,7 +310,8 @@ public final class ProxyServer implements AutoCloseable {
     }
   }
 
-  private void forward(final HttpExchange exchange, final String path) throws IOException {
+  private void forward(final HttpExchange exchange, final String path, final String project)
+      throws IOException {
     final byte[] body = exchange.getRequestBody().readNBytes(config.maxBodyBytes());
     if (exchange.getRequestBody().read() >= 0) {
       sendError(exchange, 413, "request_too_large", "Request body too large");
@@ -292,13 +319,13 @@ public final class ProxyServer implements AutoCloseable {
     }
     final Optional<ApiFormat> model =
         exchange.getRequestMethod().equals("POST") ? ApiFormat.ofPath(path) : Optional.empty();
-    if (model.isPresent() && isLimited(exchange, RateLimit::request)) {
+    if (model.isPresent() && (isLimited(exchange, RateLimit::request) || isOverBudget(exchange))) {
       return;
     }
     final AuthMode mode = AuthClassifier.classify(exchange.getRequestHeaders()::getFirst);
     final Optional<Compression.Prepared> prepared =
         isCompressible(exchange)
-            ? model.flatMap(format -> compression.prepare(format, body, mode))
+            ? model.flatMap(format -> compression.prepare(format, body, mode, project))
             : Optional.empty();
     final byte[] outgoing = prepared.map(Compression.Prepared::body).orElse(body);
     stats.request(mode, body.length, outgoing.length);
@@ -311,12 +338,7 @@ public final class ProxyServer implements AutoCloseable {
         String.valueOf(body.length),
         String.valueOf(outgoing.length));
     if (prepared.isEmpty()) {
-      final HttpRequest unchanged = upstreamRequest(exchange, path, outgoing, Purpose.RELAY);
-      relay(
-          exchange,
-          model.isPresent()
-              ? retries.send(() -> isStreamed(body), () -> upstream.send(unchanged))
-              : upstream.send(unchanged));
+      forwardUnchanged(exchange, path, body, model, project);
       return;
     }
     final Compression.Prepared request = prepared.get();
@@ -324,8 +346,7 @@ public final class ProxyServer implements AutoCloseable {
     if (isLimited(exchange, (rates, caller) -> rates.tokens(caller, tokens))) {
       return;
     }
-    final Purpose purpose = request.mustReadAnswer() ? Purpose.READ_ANSWER : Purpose.RELAY;
-    final HttpRequest compressed = upstreamRequest(exchange, path, outgoing, purpose);
+    final HttpRequest compressed = upstreamRequest(exchange, path, outgoing, Purpose.READ_ANSWER);
     final HttpResponse<InputStream> response =
         retries.send(() -> isStreamed(body), () -> upstream.send(compressed));
     if (response.statusCode() != 200) {
@@ -333,7 +354,7 @@ public final class ProxyServer implements AutoCloseable {
       return;
     }
     final Recorder recorder =
-        new Recorder(exchange.getResponseBody(), request.figures(), requestLog);
+        new Recorder(exchange.getResponseBody(), request.format(), request.figures(), requestLog);
     exchange.setStreams(null, recorder);
     if (request.canRetrieve()) {
       relay(exchange, request, response, next -> send(exchange, path, next));
@@ -341,6 +362,48 @@ public final class ProxyServer implements AutoCloseable {
       relay(exchange, response);
     }
     recorder.complete();
+  }
+
+  private void forwardUnchanged(
+      final HttpExchange exchange,
+      final String path,
+      final byte[] body,
+      final Optional<ApiFormat> model,
+      final String project)
+      throws IOException {
+    if (model.isEmpty()) {
+      relay(exchange, upstream.send(upstreamRequest(exchange, path, body, Purpose.RELAY)));
+      return;
+    }
+    // Only a budget has to know what these cost.
+    final Optional<Recorder> recorder =
+        budget
+            .flatMap(limited -> Compression.unchanged(body, project))
+            .map(
+                figures ->
+                    new Recorder(exchange.getResponseBody(), model.get(), figures, requestLog));
+    final HttpRequest unchanged =
+        upstreamRequest(
+            exchange, path, body, recorder.isPresent() ? Purpose.READ_ANSWER : Purpose.RELAY);
+    final HttpResponse<InputStream> response =
+        retries.send(() -> isStreamed(body), () -> upstream.send(unchanged));
+    if (recorder.isEmpty() || response.statusCode() != 200) {
+      relay(exchange, response);
+      return;
+    }
+    exchange.setStreams(null, recorder.get());
+    relay(exchange, response);
+    recorder.get().complete();
+  }
+
+  private boolean isOverBudget(final HttpExchange exchange) throws IOException {
+    final Optional<String> reason = budget.flatMap(Budget::refusal);
+    if (reason.isEmpty()) {
+      return false;
+    }
+    LOG.log(System.Logger.Level.WARNING, reason.get());
+    sendError(exchange, 429, "budget_exceeded", reason.get());
+    return true;
   }
 
   /** Refuses a request that exceeds a limit. */

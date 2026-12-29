@@ -34,7 +34,8 @@ svigrum doctor --network   # checks the installation, keys, certificates and con
 ```
 
 ```bash
-svigrum savings          # input tokens that were not sent
+svigrum savings          # input tokens that were not sent, and the money
+svigrum dashboard        # the same as a page for your browser; a running proxy also has it at /dashboard
 svigrum perf             # how long compression took
 svigrum output-savings   # whether steering made answers shorter
 svigrum mcp install      # lets the agent call compress, retrieve and stats itself; undo with mcp uninstall
@@ -93,6 +94,9 @@ Without `COPILOT_PROVIDER_API_KEY`, `wrap copilot` uses your GitHub login if it 
 | `ORT_STRATEGY=system` | Uses the ONNX Runtime library installed on the system |
 | `SVIGRUM_PACKAGES_URL` | A mirror of `https://files.pythonhosted.org`, where ONNX Runtime and Magika come from |
 | `SVIGRUM_STATELESS=1` | Records no figures |
+| `SVIGRUM_BUDGET` | Refuses requests once this many dollars are spent, at list prices. All proxies on this machine share it. Models without a known price do not count |
+| `SVIGRUM_BUDGET_PERIOD` | `hourly`, `daily` (default) or `monthly` |
+| `SVIGRUM_BUDGET_ESTIMATED_BASIS` | What to do when a provider does not report its token counts: `count` an estimate (default), `ignore` it, or `block` further requests |
 | `OPENAI_TARGET_API_URL`, `ANTHROPIC_TARGET_API_URL` | Upstreams |
 | `GITHUB_COPILOT_API_URL`, `GITHUB_COPILOT_ENTERPRISE_URL` | Model host for subscriptions, when GitHub's own answer is not the right one |
 | `SVIGRUM_PROXY_TOKEN` | Other machines must send this token, as `Authorization: Bearer` or `X-Svigrum-Proxy-Token`. Needed for any address other than `127.0.0.1` |
@@ -104,7 +108,7 @@ Without `COPILOT_PROVIDER_API_KEY`, `wrap copilot` uses your GitHub login if it 
 
 Each `SVIGRUM_` variable also works with Headroom's `HEADROOM_` prefix, and can be set without a prefix in `~/.svigrum/config.properties`.
 
-The proxy records figures about each request in `~/.svigrum/requests`, for a year: time, model, token counts, compression time, the compressors used, and a hash that identifies the conversation. It never records what was asked or answered, and sends nothing anywhere. `svigrum savings --reset` deletes them.
+The proxy records figures about each request in `~/.svigrum/requests`, for a year: time, model, token counts, compression time, the compressors used, the name of the folder that the agent works in, and a hash that identifies the conversation. It never records what was asked or answered, and sends nothing anywhere. `svigrum savings --reset` deletes them.
 
 A program on the same machine can change the three output settings while the proxy runs, with a JSON object such as `{"SVIGRUM_OUTPUT_SHAPER": "1"}` sent to `POST /admin/runtime-env`. Conversations that have begun keep what they began with.
 
@@ -189,7 +193,7 @@ The parity tests compare the output with recorded answers of Headroom, in `svigr
 
 Svigrúm is independent of the Headroom project and contacts nobody but your model provider, GitHub for sign-in, and the hosts its models are downloaded from. It has no usage data, feedback, update checks or export of metrics.
 
-Planned, all of it local, see `MILESTONES.md`: savings in money with a dashboard, and memory.
+Planned, on this machine only, see `MILESTONES.md`: memory.
 
 Not planned: other agents and IDEs, model providers behind translation, and what Headroom's reference image lacks as well, which is compression of images and source code, and HTML extraction. `svigrum-parity/inventory.tsv` gives the reason for each file.
 

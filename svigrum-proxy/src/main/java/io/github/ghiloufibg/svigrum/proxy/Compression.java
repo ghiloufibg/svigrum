@@ -17,6 +17,7 @@ import io.github.ghiloufibg.svigrum.transforms.RequestCompressor;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.TimeUnit;
 
@@ -33,11 +34,11 @@ final class Compression implements AutoCloseable {
    * @param figures what to record about the request
    */
   record Prepared(
-      ApiFormat format, Json.Obj request, byte[] body, boolean canRetrieve, RequestRecord figures) {
-    boolean mustReadAnswer() {
-      return canRetrieve || figures.answer().isPresent();
-    }
-  }
+      ApiFormat format,
+      Json.Obj request,
+      byte[] body,
+      boolean canRetrieve,
+      RequestRecord figures) {}
 
   private final CompressionConfig config;
   private final OriginalStore store;
@@ -83,7 +84,8 @@ final class Compression implements AutoCloseable {
   }
 
   /** Returns nothing if the request has to be sent as it is. */
-  Optional<Prepared> prepare(final ApiFormat format, final byte[] body, final AuthMode mode) {
+  Optional<Prepared> prepare(
+      final ApiFormat format, final byte[] body, final AuthMode mode, final String project) {
     if (!config.isEnabled() || body.length > MAX_BODY) {
       return Optional.empty();
     }
@@ -117,6 +119,8 @@ final class Compression implements AutoCloseable {
               result.newSaved(),
               TimeUnit.NANOSECONDS.toMicros(System.nanoTime() - start),
               result.steps(),
+              project,
+              Optional.empty(),
               steered.map(
                   answer -> new RequestRecord.Answer(answer.isHeldOut(), answer.group(), 0)));
       return Optional.of(
@@ -126,6 +130,29 @@ final class Compression implements AutoCloseable {
       LOG.log(
           System.Logger.Level.WARNING,
           "A request is forwarded as it is after a " + e.getClass().getSimpleName());
+      return Optional.empty();
+    }
+  }
+
+  /** What to record about a request that is sent as it is. */
+  static Optional<RequestRecord> unchanged(final byte[] body, final String project) {
+    try {
+      final Json.Obj request = JsonReader.readObject(body);
+      return Optional.of(
+          new RequestRecord(
+              Instant.now(),
+              request.text("model") == null ? "" : request.text("model"),
+              Conversation.key(request).substring(0, SHORT_KEY),
+              0,
+              0,
+              0,
+              0,
+              0,
+              Map.of(),
+              project,
+              Optional.empty(),
+              Optional.empty()));
+    } catch (final RuntimeException e) {
       return Optional.empty();
     }
   }

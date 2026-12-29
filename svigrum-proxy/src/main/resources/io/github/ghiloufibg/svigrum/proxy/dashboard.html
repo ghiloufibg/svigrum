@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Svigrúm savings</title>
+<link rel="stylesheet" href="/dashboard/page.css">
+<link rel="icon" href="data:,">
+</head>
+<body>
+<header>
+  <h1>Svigrúm savings</h1>
+  <div role="group" aria-label="Period">
+    <button data-days="7">7 days</button>
+    <button data-days="30" aria-pressed="true">30 days</button>
+    <button data-days="90">90 days</button>
+    <button data-days="365">Year</button>
+  </div>
+</header>
+<main>
+  <p id="message" role="status">Loading…</p>
+  <div id="content" hidden>
+    <section class="tiles" id="tiles" aria-label="Totals"></section>
+    <section>
+      <h2>Input tokens per day</h2>
+      <p class="legend"><span class="key sent"></span>Sent <span class="key saved"></span>Left out by Svigrúm</p>
+      <div id="chart"></div>
+      <details><summary>Show as a table</summary><div id="days"></div></details>
+    </section>
+    <section><h2>Projects</h2><div id="projects"></div></section>
+    <section><h2>Models</h2><div id="models"></div></section>
+    <p class="note">Each request sends the whole conversation, so what is left out of it counts again every time. Money is estimated from the providers' list prices, with their discount for cached input. A GitHub subscription is billed differently. <span id="unpriced"></span></p>
+  </div>
+</main>
+<div id="tooltip" role="tooltip" hidden></div>
+<script src="/dashboard/page.js"></script>
+</body>
+</html>

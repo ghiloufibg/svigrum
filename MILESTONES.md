@@ -266,10 +266,10 @@ One compressor per session, each merged only when its corpus is green. Order: hi
 
 ## M15: See the savings
 
-- [ ] Savings in money, from a price list inside the program
-- [ ] Figures for each project, kept between runs
-- [ ] A dashboard that the proxy serves on this machine only, and that loads nothing from the internet
-- [ ] A budget that warns or blocks
+- [x] Savings in money, from a price list inside the program, with the reference's formula
+- [x] Figures for each project, kept between runs
+- [x] A dashboard that the proxy serves on this machine only, and that loads nothing from the internet
+- [x] A budget that refuses requests once it is used up
 
 **Exit gate**
 - The page shows the same figures as `svigrum savings`, and opening it contacts nothing but the proxy.

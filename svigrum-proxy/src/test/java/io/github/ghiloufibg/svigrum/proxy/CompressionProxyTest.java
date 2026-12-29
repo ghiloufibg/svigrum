@@ -9,6 +9,7 @@ import io.github.ghiloufibg.svigrum.core.json.JsonReader;
 import io.github.ghiloufibg.svigrum.core.json.JsonWriter;
 import io.github.ghiloufibg.svigrum.metrics.RequestLog;
 import io.github.ghiloufibg.svigrum.metrics.RequestRecord;
+import io.github.ghiloufibg.svigrum.metrics.Usage;
 import io.github.ghiloufibg.svigrum.testkit.FakeProvider;
 import io.github.ghiloufibg.svigrum.testkit.Reply;
 import java.io.ByteArrayOutputStream;
@@ -251,5 +252,62 @@ class CompressionProxyTest {
     assertThat(lastForwarded()).doesNotContain("output_shaping");
     assertThat(new RequestLog(home).since(Instant.EPOCH).getFirst().answer())
         .contains(new RequestRecord.Answer(true, "gpt|unknown|s|tools", 20));
+  }
+
+  @Test
+  void the_project_and_what_the_provider_charges_for_are_recorded() throws Exception {
+    provider.reply(paidAnswer());
+    post("/p/my%20shop/v1/chat/completions", chat("Why?"));
+    final RequestRecord entry = new RequestLog(home).since(Instant.EPOCH).getFirst();
+    assertThat(entry.project()).isEqualTo("my shop");
+    assertThat(entry.usage()).contains(new Usage(400_000, 600_000, 0, 0, 1000));
+  }
+
+  private static Reply paidAnswer() {
+    return new Reply.Raw(
+        200,
+        Map.of("Content-Type", "application/json"),
+        ("{\"choices\":[],\"usage\":{\"prompt_tokens\":1000000,\"completion_tokens\":1000,"
+                + "\"prompt_tokens_details\":{\"cached_tokens\":600000}}}")
+            .getBytes(UTF_8));
+  }
+
+  @Test
+  void the_dashboard_is_served_to_this_machine_only() throws Exception {
+    provider.reply(paidAnswer());
+    post("/p/shop/v1/chat/completions", chat("Why?"));
+    final HttpResponse<String> page = get("/dashboard");
+    assertThat(page.body()).contains("<title>Svigr\u00fam savings</title>").doesNotContain("http");
+    assertThat(page.headers().firstValue("Content-Security-Policy").orElse(""))
+        .startsWith("default-src 'none'");
+    assertThat(get("/dashboard/page.js").statusCode()).isEqualTo(200);
+    assertThat(get("/dashboard/page.css").statusCode()).isEqualTo(200);
+    assertThat(get("/dashboard/data?days=7").body()).contains("\"by_project\":{\"shop\":{");
+    assertThat(get("/dashboard/other").statusCode()).isEqualTo(404);
+    assertThat(post("/dashboard/data", "{}").statusCode()).isEqualTo(405);
+  }
+
+  @Test
+  void a_used_up_budget_stops_requests_even_uncompressed_ones() throws Exception {
+    provider.rule(request -> paidAnswer());
+    final Settings settings =
+        Settings.of(
+            Map.of(
+                "SVIGRUM_DISABLE_KOMPRESS", "1",
+                "SVIGRUM_HOME", home.toString(),
+                "SVIGRUM_DETECT_BACKEND", "regex",
+                "SVIGRUM_BUDGET", "0.10"));
+    proxy.close();
+    proxy =
+        ProxyServer.start(
+            ProxyConfig.from(settings).withPort(0).withOpenAiUrl(provider.url()), settings);
+    assertThat(post("/v1/chat/completions", chat("Why?"), "X-Svigrum-Bypass", "true").statusCode())
+        .isEqualTo(200);
+    assertThat(new RequestLog(home).since(Instant.EPOCH)).hasSize(1);
+    Thread.sleep(2100);
+    final HttpResponse<String> refused = post("/v1/chat/completions", chat("Again"));
+    assertThat(refused.statusCode()).isEqualTo(429);
+    assertThat(refused.body()).contains("budget_exceeded", "daily budget of $0.10");
+    assertThat(provider.requests()).hasSize(1);
   }
 }

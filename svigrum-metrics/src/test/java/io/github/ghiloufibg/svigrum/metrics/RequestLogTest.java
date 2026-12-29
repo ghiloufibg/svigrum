@@ -29,6 +29,8 @@ class RequestLogTest {
         100,
         micros,
         Map.of("log", 2),
+        "shop",
+        Optional.of(new Usage(1, 2, 3, 4, 5)),
         Optional.of(new RequestRecord.Answer(true, "gpt|x", 7)));
   }
 
@@ -77,7 +79,7 @@ class RequestLogTest {
 
   @Test
   void output_tokens_are_found_at_the_end_of_an_answer() {
-    final OutputTokens tokens = new OutputTokens();
+    final AnswerTokens tokens = new AnswerTokens();
     final byte[] text =
         "x \\\"output_tokens\\\": 99 ".repeat(9000).getBytes(StandardCharsets.UTF_8);
     for (int i = 0; i < text.length; i += 1000) {

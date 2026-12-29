@@ -148,11 +148,11 @@ headroom/parser.py	Message parsing utilities for Headroom SDK.	8/10	svigrum-core
 headroom/paths.py	Canonical filesystem contract for Headroom.	18/35	svigrum-core	M1	replaced: Settings, with one folder
 headroom/perf/analyzer.py	Analyze headroom proxy logs for performance insights.	19/24	svigrum-metrics	M9	replaced: Latency
 headroom/pipeline.py	Canonical Headroom pipeline lifecycle and extension contracts.	6/16	svigrum-core	M3	replaced: RequestCompressor
-headroom/pricing/counterfactual.py	Pricing for tokens Headroom kept OFF the wire.	17/21	svigrum-metrics	M9	planned M15
-headroom/pricing/deepseek_prices.py	DeepSeek model pricing information.	1/2	svigrum-metrics	M9	planned M15
-headroom/pricing/deepseek_tiers.py	DeepSeek peak/off-peak pricing structure.	4/6	svigrum-metrics	M9	planned M15
-headroom/pricing/litellm_model_resolution.py	Pure LiteLLM model-name resolution rules.	4/6	svigrum-metrics	M9	planned M15
-headroom/pricing/litellm_pricing.py	LiteLLM-based pricing for model cost estimation.	8/16	svigrum-metrics	M9	planned M15
+headroom/pricing/counterfactual.py	Pricing for tokens Headroom kept OFF the wire.	17/21	svigrum-metrics	M9	ported
+headroom/pricing/deepseek_prices.py	DeepSeek model pricing information.	1/2	svigrum-metrics	M9	excluded: other providers
+headroom/pricing/deepseek_tiers.py	DeepSeek peak/off-peak pricing structure.	4/6	svigrum-metrics	M9	excluded: other providers
+headroom/pricing/litellm_model_resolution.py	Pure LiteLLM model-name resolution rules.	4/6	svigrum-metrics	M9	ported
+headroom/pricing/litellm_pricing.py	LiteLLM-based pricing for model cost estimation.	8/16	svigrum-metrics	M9	replaced: prices.tsv
 headroom/providers/anthropic.py	Anthropic provider implementation for Headroom SDK.	13/30	svigrum-proxy	M3	replaced: ModelTokens, TokenCounter
 headroom/providers/claude/runtime.py	Runtime helpers for Claude-facing integrations.	2/17	-	-	excluded: other agents
 headroom/providers/codex/project_context.py	Read-only Codex turn-to-project resolution for Responses traffic.	9/19	-	-	excluded: other agents
@@ -176,7 +176,7 @@ headroom/proxy/beta_header_merge.py	Deterministic merge helpers for provider bet
 headroom/proxy/beta_header_policy.py	Policy helpers for beta-header stickiness configuration.	2/2	svigrum-proxy	M3	excluded: the beta headers of each request are forwarded unchanged
 headroom/proxy/bind_policy.py	Startup policy for the listener bind: no unauthenticated non-loopback bind.	5/7	svigrum-proxy	M3	ported
 headroom/proxy/body_forwarding.py	Byte-faithful outbound request body forwarding policy.	10/14	svigrum-proxy	M3	replaced: JsonDocument, which only writes the parts that changed
-headroom/proxy/budget_basis_policy.py	Policy for how estimate-based cost records feed budget enforcement.	1/1	svigrum-proxy	M3	planned M15
+headroom/proxy/budget_basis_policy.py	Policy for how estimate-based cost records feed budget enforcement.	1/1	svigrum-proxy	M3	ported
 headroom/proxy/buffered_ccr_response.py	The ASGI wrapper for a buffered-CCR turn, shared by both provider handlers.	2/8	svigrum-ccr	M6	replaced: StreamFilter, which does not buffer
 headroom/proxy/cc_switch_reconciler.py	cc-switch reconciler: keep Headroom in the request path without fighting cc-switch.	1/10	-	-	excluded: other agents
 headroom/proxy/ccr_golden_policy.py	Policy helpers for replaying CCR golden tool definitions.	3/3	svigrum-ccr	M6	replaced: the tool is added to every request that has tools
@@ -186,7 +186,7 @@ headroom/proxy/compress_turn.py	Compress-turn extensions: the seam that lets a g
 headroom/proxy/compression_decision.py	``CompressionDecision``: the canonical value type for "should this request be compressed?"	2/2	svigrum-transforms	M5	ported
 headroom/proxy/context_guard.py	Context-limit guard: keep client auto-compaction working under compression.	17/21	svigrum-transforms	M5	excluded: changes the reported usage to trigger another agent's compaction
 headroom/proxy/conversation_savings.py	Novel-vs-repeat attribution for per-request compression savings.	6/7	svigrum-metrics	M9	replaced: RequestRecord
-headroom/proxy/cost.py	Cost tracking and budget management for the Headroom proxy.	27/34	svigrum-metrics	M9	planned M15
+headroom/proxy/cost.py	Cost tracking and budget management for the Headroom proxy.	27/34	svigrum-metrics	M9	ported
 headroom/proxy/extensions.py	Third-party proxy extension point.	3/4	-	-	excluded: loads Python plugins
 headroom/proxy/forwarded_headers.py	Trusted-gateway gate for ``X-Forwarded-*`` headers — Phase F PR-F4.	7/10	svigrum-proxy	M3	replaced: ForwardedHeaders, which trusts and adds no X-Forwarded headers
 headroom/proxy/forwarded_policy.py	Pure policy for trusted forwarded headers.	4/8	svigrum-proxy	M3	replaced: ForwardedHeaders, which trusts and adds no X-Forwarded headers
@@ -220,13 +220,13 @@ headroom/proxy/output_savings_policy.py	Pure output-savings stratification and h
 headroom/proxy/output_shaper.py	Output token shaping for proxied Anthropic and OpenAI Responses requests.	4/19	svigrum-metrics	M9	ported
 headroom/proxy/output_verbosity_policy.py	Pure output verbosity steering policy.	1/4	svigrum-metrics	M9	ported
 headroom/proxy/passthrough.py	Shared passthrough routing and telemetry helpers.	3/3	svigrum-proxy	M3	replaced: ProxyServer.relay
-headroom/proxy/persistent_metrics.py	Pure, bounded aggregate state for the durable Dashboard Lifetime view.	27/36	svigrum-metrics	M9	planned M15
+headroom/proxy/persistent_metrics.py	Pure, bounded aggregate state for the durable Dashboard Lifetime view.	27/36	svigrum-metrics	M9	replaced: Report, from the request log
 headroom/proxy/probe_recorder.py	Opt-in JSONL recorder for compression events (probe-based replay evals).	1/4	svigrum-proxy	M3	excluded: records contents, for evaluations
-headroom/proxy/project_context.py	Per-request project attribution for the proxy.	4/5	svigrum-proxy	M3	planned M15
-headroom/proxy/project_name_policy.py	Project-name normalization policy for proxy attribution.	1/1	svigrum-proxy	M3	planned M15
-headroom/proxy/project_policy.py	Pure project attribution policy helpers.	2/3	svigrum-proxy	M3	planned M15
+headroom/proxy/project_context.py	Per-request project attribution for the proxy.	4/5	svigrum-proxy	M3	replaced: ProxyServer
+headroom/proxy/project_name_policy.py	Project-name normalization policy for proxy attribution.	1/1	svigrum-proxy	M3	replaced: ProxyServer
+headroom/proxy/project_policy.py	Pure project attribution policy helpers.	2/3	svigrum-proxy	M3	replaced: ProxyServer
 headroom/proxy/prometheus_metrics.py	Prometheus-compatible metrics for the Headroom proxy.	14/37	svigrum-metrics	M9	excluded: made for external monitoring
-headroom/proxy/provider_usage.py	The provider's own billed input-token count, from its own usage block.	5/6	svigrum-metrics	M9	planned M15
+headroom/proxy/provider_usage.py	The provider's own billed input-token count, from its own usage block.	5/6	svigrum-metrics	M9	replaced: AnswerTokens
 headroom/proxy/proxy_mode_policy.py	Pure proxy mode normalization policy.	1/1	svigrum-transforms	M5	ported
 headroom/proxy/python_forwarder_mode_policy.py	Python forwarder mode resolution policy.	1/1	svigrum-proxy	M3	replaced: JsonDocument, which only writes the parts that changed
 headroom/proxy/query_log_policy.py	Privacy-preserving query identifiers for proxy logs.	2/4	svigrum-proxy	M3	replaced: no request content is ever logged
@@ -239,8 +239,8 @@ headroom/proxy/request_logger.py	Request logger for the Headroom proxy.	3/8	svig
 headroom/proxy/route_advice.py	Per-request backend selection, published by an extension.	5/9	svigrum-proxy	M3	excluded: an interface for extensions, which Svigrum does not have
 headroom/proxy/routing_stats.py	Extension seam: model-routing statistics for ``/stats`` and the dashboard.	1/3	svigrum-metrics	M9	excluded: sends requests to another model
 headroom/proxy/runtime_env.py	Live (per-request) env knobs and a hot-reload override store.	2/7	svigrum-proxy	M9	replaced: SteeringSettings
-headroom/proxy/savings.py	One per-request savings record: counterfactual cost minus actual cost.	14/23	svigrum-metrics	M9	planned M15
-headroom/proxy/savings_attribution.py	Bounded attribution for savings that do not have a built-in metric.	7/20	svigrum-metrics	M9	planned M15
+headroom/proxy/savings.py	One per-request savings record: counterfactual cost minus actual cost.	14/23	svigrum-metrics	M9	ported
+headroom/proxy/savings_attribution.py	Bounded attribution for savings that do not have a built-in metric.	7/20	svigrum-metrics	M9	replaced: Report
 headroom/proxy/savings_tracker.py	Durable proxy savings and display-session tracking.	41/68	svigrum-metrics	M9	replaced: RequestLog
 headroom/proxy/semantic_cache.py	Semantic cache for the Headroom proxy.	6/8	svigrum-proxy	M3	excluded: only for requests that are not streamed, which the CLI never sends
 headroom/proxy/semantic_cache_key_policy.py	Pure key policy for proxy semantic response cache.	6/6	svigrum-proxy	M3	excluded: only for requests that are not streamed, which the CLI never sends

@@ -1,0 +1,7 @@
+{
+  "resources": [
+    { "glob": "io/github/ghiloufibg/svigrum/proxy/dashboard.html" },
+    { "glob": "io/github/ghiloufibg/svigrum/proxy/page.js" },
+    { "glob": "io/github/ghiloufibg/svigrum/proxy/page.css" }
+  ]
+}

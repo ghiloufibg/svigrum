@@ -21,6 +21,7 @@ import picocli.CommandLine.Command;
       DoctorCommand.class,
       McpCommand.class,
       SavingsCommand.class,
+      DashboardCommand.class,
       OutputSavingsCommand.class,
       PerfCommand.class
     })

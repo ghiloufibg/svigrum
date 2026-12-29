@@ -1,7 +1,7 @@
 package io.github.ghiloufibg.svigrum.cli;
 
-import io.github.ghiloufibg.svigrum.core.json.Json;
 import io.github.ghiloufibg.svigrum.core.json.JsonWriter;
+import io.github.ghiloufibg.svigrum.metrics.Report;
 import io.github.ghiloufibg.svigrum.metrics.RequestLog;
 import io.github.ghiloufibg.svigrum.metrics.RequestRecord;
 import io.github.ghiloufibg.svigrum.metrics.Totals;
@@ -10,13 +10,9 @@ import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.Comparator;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.concurrent.Callable;
-import java.util.function.Function;
-import java.util.stream.Collectors;
 import picocli.CommandLine.Command;
 import picocli.CommandLine.Option;
 import picocli.CommandLine.ParentCommand;
@@ -51,7 +47,7 @@ final class SavingsCommand implements Callable<Integer> {
     final Instant now = Instant.now();
     final List<RequestRecord> entries = log.since(now.minus(Duration.ofDays(days)));
     if (json) {
-      System.out.println(JsonWriter.pretty(toJson(entries)));
+      System.out.println(JsonWriter.pretty(Report.of(entries, ZoneId.systemDefault())));
     } else if (entries.isEmpty()) {
       System.out.println("Nothing recorded in the last " + days + " days");
     } else {
@@ -60,27 +56,8 @@ final class SavingsCommand implements Callable<Integer> {
     return 0;
   }
 
-  private static Json.Obj toJson(final List<RequestRecord> entries) {
-    return Json.object(
-        "total", Totals.of(entries).toJson(),
-        "by_model", toJson(groups(entries, RequestRecord::model)),
-        "by_conversation", toJson(groups(entries, RequestRecord::conversation)));
-  }
-
-  private static Json.Obj toJson(final Map<String, List<RequestRecord>> groups) {
-    final Map<String, Json> members = new LinkedHashMap<>();
-    groups.forEach((name, entries) -> members.put(name, Totals.of(entries).toJson()));
-    return new Json.Obj(members);
-  }
-
-  private static Map<String, List<RequestRecord>> groups(
-      final List<RequestRecord> entries, final Function<RequestRecord, String> name) {
-    return entries.stream()
-        .collect(Collectors.groupingBy(name, LinkedHashMap::new, Collectors.toList()));
-  }
-
   private void print(final List<RequestRecord> entries, final Instant now) {
-    printLine("", "requests", "input tokens", "saved", "%", "% of new");
+    printLine("", "requests", "input tokens", "saved", "%", "% of new", "cost", "saved");
     printTotals("Last 24 hours", since(entries, now.minus(Duration.ofDays(1))));
     if (days > 7) {
       printTotals("Last 7 days", since(entries, now.minus(Duration.ofDays(7))));
@@ -88,10 +65,13 @@ final class SavingsCommand implements Callable<Integer> {
     printTotals("Last " + days + " days", entries);
 
     System.out.println("\nBy model");
-    groups(entries, RequestRecord::model).forEach(SavingsCommand::printTotals);
+    Report.groups(entries, RequestRecord::model).forEach(SavingsCommand::printTotals);
+
+    System.out.println("\nBy project");
+    Report.groups(entries, Report::project).forEach(SavingsCommand::printTotals);
 
     System.out.println("\nLatest conversations");
-    groups(entries, RequestRecord::conversation).values().stream()
+    Report.groups(entries, RequestRecord::conversation).values().stream()
         .sorted(
             Comparator.comparing(
                     (final List<RequestRecord> conversation) -> conversation.getLast().time())
@@ -105,7 +85,8 @@ final class SavingsCommand implements Callable<Integer> {
     System.out.println(
         "\nEach request sends the whole conversation, so what is left out of it counts again every"
             + " time.\nProviders charge less for the part they have cached. \"% of new\" only"
-            + " counts tokens when they\nare sent for the first time.");
+            + " counts tokens when they\nare sent for the first time. Money is estimated from the"
+            + " providers' list prices; a GitHub subscription is\nbilled differently.");
   }
 
   private static List<RequestRecord> since(final List<RequestRecord> entries, final Instant start) {
@@ -120,18 +101,28 @@ final class SavingsCommand implements Callable<Integer> {
         number(totals.tokens()),
         number(totals.saved()),
         percent(totals.percent()),
-        percent(totals.newPercent()));
+        percent(totals.newPercent()),
+        money(totals, totals.paid()),
+        money(totals, totals.savedMoney()));
   }
 
   private static void printLine(final String name, final String... columns) {
     System.out.printf(
-        "%-26s %9s %14s %13s %7s %9s%n",
+        "%-26s %9s %14s %13s %7s %9s %10s %10s%n",
         name.length() > 26 ? name.substring(0, 26) : name,
         columns[0],
         columns[1],
         columns[2],
         columns[3],
-        columns[4]);
+        columns[4],
+        columns[5],
+        columns[6]);
+  }
+
+  private static String money(final Totals totals, final double value) {
+    return totals.unpriced() == totals.requests()
+        ? "unknown"
+        : String.format(Locale.ROOT, "$%.2f", value);
   }
 
   static String number(final long value) {

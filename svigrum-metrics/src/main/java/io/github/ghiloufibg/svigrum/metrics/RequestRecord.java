@@ -16,6 +16,8 @@ import java.util.Optional;
  * @param newSaved how many of those were not sent
  * @param micros how long compression took
  * @param steps how often each compressor was used
+ * @param project the name of the folder that the agent works in, if it is known
+ * @param usage what the provider charges for, if it said so
  */
 public record RequestRecord(
     Instant time,
@@ -27,6 +29,8 @@ public record RequestRecord(
     int newSaved,
     long micros,
     Map<String, Integer> steps,
+    String project,
+    Optional<Usage> usage,
     Optional<Answer> answer) {
 
   /**
@@ -37,15 +41,26 @@ public record RequestRecord(
    */
   public record Answer(boolean isHeldOut, String group, int tokens) {}
 
-  public RequestRecord withAnswer(final Optional<Answer> value) {
+  public RequestRecord with(final Optional<Usage> charged, final Optional<Answer> value) {
     return new RequestRecord(
-        time, model, conversation, tokens, saved, newTokens, newSaved, micros, steps, value);
+        time,
+        model,
+        conversation,
+        tokens,
+        saved,
+        newTokens,
+        newSaved,
+        micros,
+        steps,
+        project,
+        charged,
+        value);
   }
 
   Json.Obj toJson() {
     final Map<String, Json> used = new LinkedHashMap<>();
     steps.forEach((step, count) -> used.put(step, Json.of(count)));
-    final Json.Obj json =
+    Json.Obj json =
         Json.object(
             "time", Json.of(time.toEpochMilli()),
             "model", Json.of(model),
@@ -56,16 +71,23 @@ public record RequestRecord(
             "new_saved", Json.of(newSaved),
             "micros", Json.of(micros),
             "steps", new Json.Obj(used));
-    return answer
-        .map(
-            output ->
-                json.with(
-                    "answer",
-                    Json.object(
-                        "held_out", Json.of(output.isHeldOut()),
-                        "group", Json.of(output.group()),
-                        "tokens", Json.of(output.tokens()))))
-        .orElse(json);
+    if (!project.isEmpty()) {
+      json = json.with("project", Json.of(project));
+    }
+    if (usage.isPresent()) {
+      json = json.with("usage", usage.get().toJson());
+    }
+    if (answer.isPresent()) {
+      final Answer output = answer.get();
+      json =
+          json.with(
+              "answer",
+              Json.object(
+                  "held_out", Json.of(output.isHeldOut()),
+                  "group", Json.of(output.group()),
+                  "tokens", Json.of(output.tokens())));
+    }
+    return json;
   }
 
   static RequestRecord of(final Json.Obj json) {
@@ -83,6 +105,16 @@ public record RequestRecord(
         (int) number(json.get("new_saved")),
         number(json.get("micros")),
         steps,
+        text(json, "project"),
+        json.get("usage") instanceof final Json.Obj usage
+            ? Optional.of(
+                new Usage(
+                    number(usage.get("uncached")),
+                    number(usage.get("read")),
+                    number(usage.get("write")),
+                    number(usage.get("long_write")),
+                    number(usage.get("output"))))
+            : Optional.empty(),
         json.get("answer") instanceof final Json.Obj answer
             ? Optional.of(
                 new Answer(
