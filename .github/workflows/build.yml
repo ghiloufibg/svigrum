@@ -18,7 +18,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
@@ -45,9 +45,6 @@ jobs:
           - os: windows-latest
             built: svigrum.exe
             released: svigrum-windows-x64.exe
-          - os: macos-latest
-            built: svigrum
-            released: svigrum-macos-arm64
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7

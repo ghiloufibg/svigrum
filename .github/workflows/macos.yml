@@ -1,0 +1,59 @@
+name: macos
+
+# Run by hand from the Actions tab. macOS runners are often queued for a long time, so this is not
+# part of the build that every push and every release waits for.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release to attach the executable to, such as v0.1.0-alpha.1. Leave empty to only build it."
+        required: false
+
+permissions:
+  contents: write
+
+jobs:
+  verify:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 25
+          cache: maven
+      - run: mvn -B verify
+
+  native:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: graalvm/setup-graalvm@v1
+        with:
+          distribution: graalvm-community
+          java-version: 25
+          cache: maven
+      - name: Build the executable
+        run: mvn -B -Pnative install -DskipTests
+      - name: Run the end-to-end tests against it
+        run: |
+          executable="$PWD/svigrum-cli/target/svigrum"
+          "$executable" --version
+          models="$RUNNER_TEMP/svigrum-models"
+          mvn -B install -pl svigrum-e2e "-Dsvigrum.executable=$executable" "-Dsvigrum.models=$models"
+          mvn -B install -pl svigrum-parity "-Dsvigrum.models=$models"
+      - name: Name the executable as it is released
+        run: cp svigrum-cli/target/svigrum svigrum-macos-arm64
+      - uses: actions/upload-artifact@v7
+        with:
+          name: svigrum-macos-arm64
+          path: svigrum-macos-arm64
+          if-no-files-found: error
+      - name: Attach it to the release
+        if: inputs.tag != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          shasum -a 256 svigrum-macos-arm64 > svigrum-macos-arm64.sha256
+          gh release upload "$TAG" svigrum-macos-arm64 svigrum-macos-arm64.sha256 --clobber
