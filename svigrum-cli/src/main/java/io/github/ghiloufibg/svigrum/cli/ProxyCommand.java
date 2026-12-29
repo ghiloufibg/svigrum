@@ -24,6 +24,9 @@ final class ProxyCommand implements Callable<Integer> {
       description = "Address to listen on (default: 127.0.0.1). Any other exposes the proxy.")
   private String host;
 
+  /** Less than the 10 seconds that Docker waits before it kills the process. */
+  private static final int GRACE_SECONDS = 8;
+
   @Override
   public Integer call() throws InterruptedException {
     final ProxyConfig configured = options.apply(parent.settings());
@@ -31,7 +34,8 @@ final class ProxyCommand implements Callable<Integer> {
     final SubscriptionAuth auth = SubscriptionAuth.fromSettings(parent.settings());
     final ProxyServer proxy = ProxyServer.start(config, parent.settings(), Optional.of(auth));
     try {
-      Runtime.getRuntime().addShutdownHook(new Thread(proxy::close));
+      Runtime.getRuntime()
+          .addShutdownHook(new Thread(() -> proxy.shutDown(GRACE_SECONDS), "shutdown"));
     } catch (final IllegalStateException e) {
       // It was stopped while it started.
       proxy.close();

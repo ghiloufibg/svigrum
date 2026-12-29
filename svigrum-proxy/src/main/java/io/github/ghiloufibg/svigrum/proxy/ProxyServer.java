@@ -177,7 +177,15 @@ public final class ProxyServer implements AutoCloseable {
 
   @Override
   public void close() {
-    server.stop(0);
+    shutDown(0);
+  }
+
+  /**
+   * Stops listening at once, then gives the requests that are being answered up to this long to
+   * end, which a container needs when it is told to stop.
+   */
+  public void shutDown(final int graceSeconds) {
+    server.stop(graceSeconds);
     upstream.close();
     compression.close();
     threads.shutdownNow();
