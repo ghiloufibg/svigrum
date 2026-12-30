@@ -29,12 +29,12 @@
     <maven.compiler.release>25</maven.compiler.release>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <project.build.outputTimestamp>2026-12-28T00:00:00Z</project.build.outputTimestamp>
-    <jackson.version>2.20.0</jackson.version>
+    <jackson.version>2.23.1</jackson.version>
     <picocli.version>4.7.7</picocli.version>
     <jtokkit.version>1.1.0</jtokkit.version>
     <junit.version>5.13.4</junit.version>
     <assertj.version>3.27.6</assertj.version>
-    <native.plugin.version>0.11.1</native.plugin.version>
+    <native.plugin.version>1.1.21</native.plugin.version>
   </properties>
 
   <dependencyManagement>
@@ -144,7 +144,7 @@
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-compiler-plugin</artifactId>
-        <version>3.14.1</version>
+        <version>3.16.0</version>
         <configuration>
           <compilerArgs>
             <arg>-Xlint:all,-processing,-restricted,-serial</arg>
@@ -178,7 +178,7 @@
           <dependency>
             <groupId>com.puppycrawl.tools</groupId>
             <artifactId>checkstyle</artifactId>
-            <version>11.1.0</version>
+            <version>14.5.0</version>
           </dependency>
         </dependencies>
         <configuration>
@@ -200,7 +200,7 @@
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-enforcer-plugin</artifactId>
-        <version>3.6.2</version>
+        <version>3.8.0</version>
         <executions>
           <execution>
             <goals>

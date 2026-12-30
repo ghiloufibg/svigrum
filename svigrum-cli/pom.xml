@@ -155,6 +155,10 @@
             <configuration>
               <imageName>svigrum</imageName>
               <mainClass>io.github.ghiloufibg.svigrum.cli.Main</mainClass>
+              <!-- The few libraries need none of it, and it only fits the latest GraalVM. -->
+              <metadataRepository>
+                <enabled>false</enabled>
+              </metadataRepository>
               <buildArgs>
                 <buildArg>--no-fallback</buildArg>
                 <buildArg>-O3</buildArg>
