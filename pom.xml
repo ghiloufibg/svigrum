@@ -4,7 +4,7 @@
 
   <groupId>io.github.ghiloufibg.svigrum</groupId>
   <artifactId>svigrum-parent</artifactId>
-  <version>0.1.0-alpha.3</version>
+  <version>0.1.0-alpha.4</version>
   <packaging>pom</packaging>
 
   <modules>
