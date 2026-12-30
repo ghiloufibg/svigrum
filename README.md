@@ -163,6 +163,10 @@ Kompress is off, because it needs seconds and about 830 MB of memory, and saves 
 
 For a machine without access to the internet, copy `~/.svigrum/models` from another one with the same system.
 
+## How it works
+
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) follows one request through the program, and describes each module and how the modules depend on each other.
+
 ## Network access
 
 Every host that Svigrúm can contact, for a firewall allowlist. Nothing else is contacted: there is no telemetry, no check for updates, and the dashboard loads nothing from outside.
