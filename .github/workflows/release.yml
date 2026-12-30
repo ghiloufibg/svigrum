@@ -21,6 +21,8 @@ jobs:
       # Sign the provenance of the executables.
       id-token: write
       attestations: write
+      # Start the macOS build once the release exists.
+      actions: write
     env:
       IMAGE: ghcr.io/${{ github.repository }}
       VERSION: ${{ github.ref_name }}
@@ -98,3 +100,9 @@ jobs:
           # A version with a suffix, such as 0.1.0-alpha.1, is marked as a pre-release.
           case "$VERSION" in *-*) prerelease=--prerelease ;; *) prerelease= ;; esac
           gh release create "$VERSION" $prerelease --verify-tag --generate-notes --title "Svigrúm ${VERSION#v}" --notes-file "$RUNNER_TEMP/notes.md" *
+      - name: Start the macOS build, which adds its executable to this release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        # Not part of the build that gates a release: macOS runners are often queued for a long
+        # time. If this run is cancelled, start the macos workflow again with the same tag.
+        run: gh workflow run macos.yml --ref main -f tag="$VERSION"
