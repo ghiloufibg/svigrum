@@ -2,12 +2,17 @@ package io.github.ghiloufibg.svigrum.core;
 
 import java.io.IOException;
 import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.FileSystemException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.time.Duration;
+import java.util.concurrent.locks.LockSupport;
 
 /** Changes files that belong to the user and hold more than our own settings. */
 public final class UserFiles {
+  private static final int MAX_ATTEMPTS = 10;
+
   private UserFiles() {}
 
   /** Replaces the content at once, and keeps the permissions and links of the file. */
@@ -27,12 +32,31 @@ public final class UserFiles {
               StandardCopyOption.REPLACE_EXISTING);
         }
         Files.write(draft, content);
-        move(draft, target);
+        patiently(() -> move(draft, target));
       } finally {
         Files.deleteIfExists(draft);
       }
     } catch (final IOException e) {
       throw new SvigrumConfigException("Cannot change " + path + ": " + e, e);
+    }
+  }
+
+  interface Step {
+    void run() throws IOException;
+  }
+
+  /** Windows refuses to replace a file while another program, such as a virus scanner, reads it. */
+  static void patiently(final Step step) throws IOException {
+    for (int attempt = 1; ; attempt++) {
+      try {
+        step.run();
+        return;
+      } catch (final FileSystemException e) {
+        if (attempt == MAX_ATTEMPTS) {
+          throw e;
+        }
+        LockSupport.parkNanos(Duration.ofMillis(10L * attempt).toNanos());
+      }
     }
   }
 

@@ -30,70 +30,46 @@ final class MemoryTools {
           new Tool(
               "memory_save",
               """
-              Save important information to long-term memory for future sessions in this project.
-
-              DO save:
-              - User preferences ("prefers TypeScript over JavaScript")
-              - Project context and decisions with their reason ("chose PostgreSQL because ...")
-              - Technical insights ("the auth module is in src/auth/")
-              - Corrections to previous assumptions
-
-              DO NOT save:
-              - Information that only matters in the current conversation
-              - Sensitive data like passwords, API keys or private credentials
-              - What the user asks not to remember, or what is already stored""",
+              Save something for future sessions in this project: user preferences, decisions with \
+              their reason, technical insights, corrections. Never save passwords, keys or other \
+              secrets, what only matters now, what the user asks not to remember, or what is \
+              already stored.""",
               parameters(
                   List.of("content"),
                   "content",
-                  text(
-                      "The information to remember. Be specific and self-contained: it should make"
-                          + " sense without additional context."),
+                  text("One fact that makes sense without context."),
                   "entities",
-                  texts("Names of the people, projects or systems that it is about."))),
+                  texts("People, projects or systems it is about."))),
           new Tool(
               "memory_search",
               """
-              Search what was saved in earlier sessions in this project.
-
-              Use it before answering questions about preferences, past decisions or earlier work, \
-              and before saving, to avoid duplicates.""",
+              Search what earlier sessions saved. Use it before answering about preferences, past \
+              decisions or earlier work, and before saving.""",
               parameters(
                   List.of("query"),
                   "query",
-                  text("What you are looking for, in natural language."),
+                  text("In natural language."),
                   "entities",
-                  texts("Only find memories about any of these names."),
+                  texts("Only memories about any of these."),
                   "top_k",
-                  number("Maximum number of memories (default 10).", MAX_FOUND))),
+                  number("Default 10.", MAX_FOUND))),
           new Tool(
               "memory_update",
-              """
-              Replace an existing memory when the user corrects it, when it has changed, or to add \
-              detail. For new information, use memory_save.""",
+              "Replace a memory that has changed or that the user corrects.",
               parameters(
                   List.of("memory_id", "new_content"),
                   "memory_id",
-                  text("The ID, as shown in square brackets or returned by memory_search."),
+                  text("The ID in square brackets or from memory_search."),
                   "new_content",
-                  text("The new content. Should be complete and self-contained."))),
+                  text("The complete new text."))),
           new Tool(
               "memory_delete",
-              """
-              Delete a memory for good when the user asks to forget it, when it is outdated, or when \
-              it was saved in error. If it only changed, use memory_update.""",
-              parameters(
-                  List.of("memory_id"),
-                  "memory_id",
-                  text("The ID, as shown in square brackets or returned by memory_search."))),
+              "Delete a memory for good if the user asks to forget it or it is wrong.",
+              parameters(List.of("memory_id"), "memory_id", text("As in memory_update."))),
           new Tool(
               "memory_list",
-              """
-              List the latest memories of this project with their IDs, newest first. To find \
-              something specific, use memory_search.""",
-              parameters(
-                  List.of(),
-                  "limit",
-                  number("Maximum number of memories (default 10).", MAX_LISTED))));
+              "List the latest memories with their IDs, newest first.",
+              parameters(List.of(), "limit", number("Default 10.", MAX_LISTED))));
 
   private static Json.Obj parameters(final List<String> required, final Object... properties) {
     return Json.object(

@@ -2,13 +2,13 @@
 
 A local proxy that compresses what GitHub Copilot CLI sends to its model provider. It is a Java port of [Headroom](https://github.com/headroomlabs-ai/headroom), built as a single native executable, with no telemetry.
 
-**Status: not released yet.** It compresses tool outputs such as logs, search results, diffs, JSON, tables and config files, and optionally prose. What is left before 1.0 is in `MILESTONES.md`.
+**Status: pre-releases for testing.** It compresses tool outputs such as logs, search results, diffs, JSON, tables and config files, and optionally prose. What is left before 1.0 is in `MILESTONES.md`.
 
 Where Svigrúm leaves something out, it keeps the original for 30 minutes and gives the model a tool to get it back. The proxy answers that tool itself, so the agent never sees it. Files that the agent reads and your own messages stay as they are.
 
 ## Install
 
-Download the executable for your system from the [releases](https://github.com/ghiloufibg/svigrum/releases), check it against `SHA256SUMS` (or with `gh attestation verify <file> --repo ghiloufibg/svigrum`, which proves that this repository's release workflow built it), make it executable, and put it on your `PATH` as `svigrum`. There is none yet: until then, see "Build". [Copilot CLI](https://github.com/github/copilot-cli) must be installed.
+Download the executable for your system from the [releases](https://github.com/ghiloufibg/svigrum/releases), check it against `SHA256SUMS` (or with `gh attestation verify <file> --repo ghiloufibg/svigrum`, which proves that this repository's release workflow built it), make it executable, and put it on your `PATH` as `svigrum`. [Copilot CLI](https://github.com/github/copilot-cli) must be installed.
 
 | File | System |
 |---|---|
@@ -144,7 +144,7 @@ svigrum memory export --all          # JSON, for all projects
 
 Each project has its own file in `~/.svigrum/memory`, which only you can read. The text is not encrypted, and what fits a question goes to your model provider with it. The model is told not to save passwords or keys, but nothing checks that it obeys. A deleted memory is gone for good, but a conversation that already contains it keeps it.
 
-Its tools take about 600 tokens per request, which providers cache.
+Its tools take about 430 tokens per request, which providers cache.
 
 ## Models
 
@@ -258,26 +258,24 @@ Apache 2.0, as Headroom. See `LICENSE` and `NOTICE`. A ported file starts with:
 
 ## Measurements
 
-Native Linux x64 executable, on a shared 4-core cloud machine with a local upstream. The sessions are synthetic: 20 with 30 requests each, whose tool outputs of 80 to 20,000 characters are logs, search results, diffs and JSON. Real traffic was not measured. The first 60 requests count as warm-up. The first table is without Kompress.
+Native Linux x64 executable, on a shared 4-core cloud machine with a local upstream. The sessions are synthetic: 20 with 30 requests each, whose tool outputs of 80 to 20,000 characters are logs, search results, diffs and JSON. Real traffic was not measured. The first 60 requests count as warm-up. The first table shows the default, in which rules recognize content, and the same with the Magika model.
 
-| Measure | Target | Result |
-|---|---|---|
-| Start until the port answers | 100 ms | 11 ms (median of 11) |
-| Added latency, 113 kB per request on average | 5 ms at the median, 50 ms at the 99th percentile | 4.1 and 4.4 ms, and 43 and 45 ms, in two runs |
-| The same with only large outputs, 226 kB per request | | 13 ms and 85 ms |
-| Delay of each streamed piece of an answer | 1 ms | 0.4 ms at the median, 0.7 ms at the 99th percentile |
-| Memory, at its highest during these sessions | 150 MB | 147 and 150 MB, or 173 MB with only large outputs |
-| Executable size | | 50 MB |
+| Measure | Target | By default | With Magika |
+|---|---|---|---|
+| Start until the port answers | 100 ms | 12 to 16 ms (medians of 11) | |
+| Added latency, 113 kB per request on average | 5 ms at the median, 50 ms at the 99th percentile | 4.4 to 4.9 ms, and 28 to 32 ms, in four runs | 5.4 ms and 43 ms |
+| The same with only large outputs, 226 kB per request | | 10 ms and 34 ms | 13 ms and 111 ms |
+| Delay of each streamed piece of an answer | 1 ms | 0.6 to 0.7 ms at the median, 0.9 to 1.7 ms at the 99th percentile | |
+| Memory, at its highest during these sessions | 150 MB | 76 to 78 MB, or 100 MB with only large outputs | 149 MB, or 175 MB |
+| Executable size | | 50 MB | plus 28 MB of downloads |
 
-About 3 ms per new output, and most of the time of JSON with many parts, are spent in the Magika model. `SVIGRUM_DETECT_BACKEND=regex` avoids that: 12 ms and 53 ms with large outputs, and 96 MB.
-
-With Kompress, on the same machine and with 5 sessions, as they take so long:
+Kompress was measured on another machine of the same kind, with Magika and with 5 sessions, as they take so long:
 
 | Sessions | Added latency, median / 95th percentile | Bytes forwarded | Highest memory |
 |---|---|---|---|
-| Logs, search results, diffs and JSON, without Kompress | 4.5 ms / 29 ms | 92.7% | see above |
+| Logs, search results, diffs and JSON, without Kompress | 4.5 ms / 29 ms | 92.7% | 129 MB |
 | The same with Kompress | 4.6 ms / 9.8 s | 93.8% | 822 MB |
-| Only prose, without Kompress | 11 ms / 30 ms | 87.3% | see above |
+| Only prose, without Kompress | 11 ms / 30 ms | 87.3% | 133 MB |
 | The same with Kompress | 647 ms / 5.1 s | 84.2% | 830 MB |
 
 So for what tools usually write, Kompress costs seconds and here even sent slightly more. For prose it sent 3% less.
