@@ -1,8 +1,11 @@
 package io.github.ghiloufibg.svigrum.cli;
 
 import io.github.ghiloufibg.svigrum.copilot.SubscriptionAuth;
+import io.github.ghiloufibg.svigrum.core.Settings;
+import io.github.ghiloufibg.svigrum.kompress.LocalModels;
 import io.github.ghiloufibg.svigrum.proxy.ProxyConfig;
 import io.github.ghiloufibg.svigrum.proxy.ProxyServer;
+import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
@@ -44,7 +47,20 @@ final class ProxyCommand implements Callable<Integer> {
     System.out.println("Svigrum is listening on http://" + config.host() + ":" + proxy.port());
     System.out.println("  OpenAI requests go to    " + config.openAiUrl());
     System.out.println("  Anthropic requests go to " + config.anthropicUrl());
+    System.out.println("  Content is recognized " + recognition(parent.settings()));
     new CountDownLatch(1).await();
     return 0;
+  }
+
+  /** Says whether models or rules recognize content, so that nobody has to read the logs. */
+  static String recognition(final Settings settings) {
+    final List<LocalModels.Need> needs = LocalModels.needs(settings);
+    if (needs.isEmpty()) {
+      return "by rules";
+    }
+    final long missing = needs.stream().filter(need -> !need.isInstalled()).count();
+    return missing == 0
+        ? "with models"
+        : "by rules, until the models are installed (`svigrum doctor` lists the files)";
   }
 }
