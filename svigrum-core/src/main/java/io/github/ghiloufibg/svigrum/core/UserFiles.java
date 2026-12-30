@@ -2,8 +2,13 @@ package io.github.ghiloufibg.svigrum.core;
 
 import java.io.IOException;
 import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.DirectoryNotEmptyException;
+import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.FileSystemException;
+import java.nio.file.FileSystemLoopException;
 import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
+import java.nio.file.NotDirectoryException;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.time.Duration;
@@ -52,12 +57,25 @@ public final class UserFiles {
         step.run();
         return;
       } catch (final FileSystemException e) {
-        if (attempt == MAX_ATTEMPTS) {
+        if (!mayClearUp(e) || attempt == MAX_ATTEMPTS) {
           throw e;
         }
         LockSupport.parkNanos(Duration.ofMillis(10L * attempt).toNanos());
       }
     }
+  }
+
+  /**
+   * Whether waiting can help: another program holds the file. A missing file, or a directory where
+   * a file is expected, stays that way, so those fail at once.
+   */
+  private static boolean mayClearUp(final FileSystemException e) {
+    return !(e instanceof NoSuchFileException
+        || e instanceof FileAlreadyExistsException
+        || e instanceof NotDirectoryException
+        || e instanceof DirectoryNotEmptyException
+        || e instanceof FileSystemLoopException
+        || e instanceof AtomicMoveNotSupportedException);
   }
 
   /** Without a moment in which there is no file. */

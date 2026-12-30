@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.io.IOException;
 import java.nio.file.AccessDeniedException;
+import java.nio.file.NoSuchFileException;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
 
@@ -22,6 +23,19 @@ class UserFilesRetryTest {
     assertThatThrownBy(() -> UserFiles.patiently(() -> failUntil(Integer.MAX_VALUE)))
         .isInstanceOf(AccessDeniedException.class);
     assertThat(attempts).hasValue(10);
+  }
+
+  @Test
+  void an_error_that_waiting_cannot_cure_fails_at_once() {
+    assertThatThrownBy(
+            () ->
+                UserFiles.patiently(
+                    () -> {
+                      attempts.incrementAndGet();
+                      throw new NoSuchFileException("gone");
+                    }))
+        .isInstanceOf(NoSuchFileException.class);
+    assertThat(attempts).hasValue(1);
   }
 
   private void failUntil(final int success) throws IOException {
